@@ -3,7 +3,7 @@ S5W2C is an Android application as a Socks5 proxy server. It receives requests f
 
 ![](img/procedure.png)
 
-![](img/screenshot.jpg)
+![](img/screenshot.png)
 
 ## Background operation
 
