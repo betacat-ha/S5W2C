@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
@@ -58,6 +59,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by ProxyService.state.collectAsState()
             val logListState = rememberLazyListState()
+            var logFilter by rememberSaveable { mutableStateOf<LogLevel?>(null) }
             LaunchedEffect(state) {
                 if (state != ProxyState.STOPPED) requestNotificationPermission()
             }
@@ -75,8 +77,11 @@ class MainActivity : ComponentActivity() {
                 }
             ) {
                 when (selectedTab) {
-                    ProxyTab.HOME -> ProxyHomeScreen(state, onToggle = ::toggleProxy)
-                    ProxyTab.LOGS -> ProxyLogsScreen(logListState)
+                    ProxyTab.HOME -> {
+                        val traffic by ProxyService.traffic.collectAsState()
+                        ProxyHomeScreen(state, traffic, onToggle = ::toggleProxy)
+                    }
+                    ProxyTab.LOGS -> ProxyLogsScreen(logListState, logFilter, onFilterChange = { logFilter = it })
                     ProxyTab.SETTINGS -> Unit
                 }
             }

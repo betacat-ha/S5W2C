@@ -2,17 +2,22 @@ package com.h4ckm310n.s5w2c
 
 import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.IBinder
+import android.os.SystemClock
+import android.text.format.Formatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -23,15 +28,21 @@ enum class ProxyState(val status: Int, val action: Int) {
 }
 
 class ProxyService : Service() {
+    private data class LiveRate(val title: String, val chip: String)
+
     private val scope = MainScope()
     private var server: ProxyServer? = null
+    private var trafficCounter: ProxyTrafficCounter? = null
+    private var liveSpeed: LiveActivitySpeed? = null
+    private var postedLiveRate: LiveRate? = null
+    private val notificationManager by lazy { getSystemService(NotificationManager::class.java) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (state.value != ProxyState.STOPPED) {
             if (intent?.action == REFRESH_NOTIFICATION) {
-                startForeground(NOTIFICATION_ID, notification(state.value))
+                showForegroundNotification(state.value)
             }
             return START_STICKY
         }
@@ -42,24 +53,28 @@ class ProxyService : Service() {
 
         ProxyNotificationSettings.ensureChannel(this)
         try {
-            startForeground(NOTIFICATION_ID, notification(ProxyState.STARTING))
+            showForegroundNotification(ProxyState.STARTING)
         } catch (e: ForegroundServiceStartNotAllowedException) {
             Logger.err(getString(R.string.proxy_policy_stop))
             stopSelf()
             return START_NOT_STICKY
         }
+        val counter = ProxyTrafficCounter()
+        trafficCounter = counter
+        _traffic.value = counter.snapshot()
         publish(ProxyState.STARTING)
         Logger.clearLogs()
+        sampleTraffic(counter)
 
         scope.launch {
             try {
                 ConfigManager.initConfig(configDataStore)
-                val proxy = ProxyServer(NetworkManager(applicationContext)) { error ->
+                val proxy = ProxyServer(NetworkManager(applicationContext), counter) { error ->
                     scope.launch { fail(error) }
                 }
                 server = proxy
                 withContext(Dispatchers.IO) { proxy.startServer() }
-                startForeground(NOTIFICATION_ID, notification(ProxyState.RUNNING))
+                showForegroundNotification(ProxyState.RUNNING)
                 publish(ProxyState.RUNNING)
                 Logger.log("Service start")
             } catch (e: CancellationException) {
@@ -74,6 +89,7 @@ class ProxyService : Service() {
     override fun onDestroy() {
         scope.cancel()
         server?.stopServer()
+        trafficCounter?.let { _traffic.value = it.snapshot() }
         stopForeground(STOP_FOREGROUND_REMOVE)
         publish(ProxyState.STOPPED)
         Logger.log("Service stop")
@@ -85,15 +101,66 @@ class ProxyService : Service() {
         stopSelf()
     }
 
+    private fun sampleTraffic(counter: ProxyTrafficCounter) {
+        scope.launch {
+            var previous = counter.snapshot()
+            var previousTime = SystemClock.elapsedRealtime()
+            while (isActive) {
+                delay(1_000)
+                val sample = counter.snapshot()
+                val now = SystemClock.elapsedRealtime()
+                val traffic = sample.withRatesSince(previous, now - previousTime)
+                _traffic.value = traffic
+                updateLiveRate(traffic)
+                previous = sample
+                previousTime = now
+            }
+        }
+    }
+
     private fun publish(value: ProxyState) {
         _state.value = value
         ProxyWidgetProvider.updateAll(this)
     }
 
-    private fun notification(value: ProxyState): Notification =
+    private fun showForegroundNotification(value: ProxyState) {
+        liveSpeed = if (value == ProxyState.RUNNING && ProxyNotificationSettings.liveActivityEnabled(this)) {
+            ProxyNotificationSettings.liveActivitySpeed(this)
+        } else {
+            null
+        }
+        val rate = liveSpeed?.let { liveRate(it, _traffic.value) }
+        startForeground(NOTIFICATION_ID, notification(value, rate))
+        postedLiveRate = rate
+    }
+
+    private fun updateLiveRate(traffic: ProxyTraffic) {
+        if (state.value != ProxyState.RUNNING) return
+        val speed = liveSpeed ?: return
+        val rate = liveRate(speed, traffic)
+        if (rate == postedLiveRate) return
+        // Leave a dismissed notification alone until the user explicitly refreshes it.
+        if (notificationManager.activeNotifications.none { it.id == NOTIFICATION_ID && it.tag == null }) {
+            liveSpeed = null
+            return
+        }
+        notificationManager.notify(NOTIFICATION_ID, notification(ProxyState.RUNNING, rate))
+        postedLiveRate = rate
+    }
+
+    private fun liveRate(speed: LiveActivitySpeed, traffic: ProxyTraffic): LiveRate {
+        val bytesPerSecond = speed.bytesPerSecond(traffic)
+        val rate = getString(R.string.proxy_traffic_rate, Formatter.formatShortFileSize(this, bytesPerSecond))
+        return LiveRate(
+            title = getString(R.string.proxy_live_activity_rate_title, getString(speed.label), rate),
+            chip = formatLiveActivityChip(bytesPerSecond, resources.configuration.locales[0])
+        )
+    }
+
+    private fun notification(value: ProxyState, liveRate: LiveRate?): Notification =
         Notification.Builder(this, ProxyNotificationSettings.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_proxy)
-            .setContentTitle(getString(R.string.app_name))
+            .setContentTitle(liveRate?.title ?: getString(R.string.app_name))
             .setContentText(getString(value.status))
             .setContentIntent(ProxyControlReceiver.openApp(this))
             .setCategory(Notification.CATEGORY_SERVICE)
@@ -102,9 +169,10 @@ class ProxyService : Service() {
             .setShowWhen(false)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .apply {
-                if (value == ProxyState.RUNNING && ProxyNotificationSettings.liveActivityEnabled(this@ProxyService)) {
+                if (liveRate != null) {
                     addExtras(Bundle().apply {
                         putBoolean(ProxyNotificationSettings.REQUEST_PROMOTED_ONGOING, true)
+                        putString(ProxyNotificationSettings.SHORT_CRITICAL_TEXT, liveRate.chip)
                     })
                 }
             }
@@ -122,6 +190,8 @@ class ProxyService : Service() {
         private const val REFRESH_NOTIFICATION = "com.h4ckm310n.s5w2c.action.REFRESH_NOTIFICATION"
         private val _state = MutableStateFlow(ProxyState.STOPPED)
         val state = _state.asStateFlow()
+        private val _traffic = MutableStateFlow(ProxyTraffic())
+        internal val traffic = _traffic.asStateFlow()
 
         fun start(context: Context): Boolean {
             if (!requestStart(context)) return false

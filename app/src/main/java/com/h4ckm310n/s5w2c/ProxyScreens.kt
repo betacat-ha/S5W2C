@@ -1,10 +1,16 @@
 package com.h4ckm310n.s5w2c
 
+import android.text.format.Formatter
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -12,86 +18,205 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ProxyHomeScreen(state: ProxyState, onToggle: () -> Unit) {
+internal fun ProxyHomeScreen(state: ProxyState, traffic: ProxyTraffic, onToggle: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Card(modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
-            ListItem(
-                headlineText = { Text(stringResource(state.status)) },
-                overlineText = { Text(stringResource(R.string.proxy_home_status)) },
-                leadingContent = {
-                    when (state) {
-                        ProxyState.STOPPED -> Icon(Icons.Filled.Info, contentDescription = null)
-                        ProxyState.STARTING -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                        ProxyState.RUNNING -> Icon(Icons.Filled.CheckCircle, contentDescription = null)
-                    }
-                },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-            )
-            Button(
-                onClick = onToggle,
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-            ) {
-                Text(stringResource(state.action))
-            }
+        Column(
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            ProxyStatusCard(state, onToggle)
+            ProxyTrafficCard(traffic)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ProxyLogsScreen(listState: LazyListState) {
-    if (Logger.items.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.proxy_logs_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    } else {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            state = listState,
-            contentPadding = PaddingValues(vertical = 8.dp)
+private fun ProxyStatusCard(state: ProxyState, onToggle: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        ListItem(
+            headlineText = { Text(stringResource(state.status)) },
+            overlineText = { Text(stringResource(R.string.proxy_home_status)) },
+            leadingContent = {
+                when (state) {
+                    ProxyState.STOPPED -> Icon(Icons.Filled.Info, contentDescription = null)
+                    ProxyState.STARTING -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                    ProxyState.RUNNING -> Icon(Icons.Filled.CheckCircle, contentDescription = null)
+                }
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+        )
+        Button(
+            onClick = onToggle,
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
         ) {
-            items(Logger.items) { item ->
-                val isDebug = item.type == 1
-                ListItem(
-                    headlineText = { Text(item.content, fontFamily = FontFamily.Monospace) },
-                    overlineText = {
-                        Text(
-                            stringResource(if (isDebug) R.string.proxy_log_debug else R.string.proxy_log_error),
-                            color = if (isDebug) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
-                        )
+            Text(stringResource(state.action))
+        }
+    }
+}
+
+@Composable
+private fun ProxyTrafficCard(traffic: ProxyTraffic) {
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            stringResource(R.string.proxy_traffic_title),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleMedium
+        )
+        TrafficMetric(
+            label = stringResource(R.string.proxy_traffic_download),
+            icon = Icons.Filled.KeyboardArrowDown,
+            bytesPerSecond = traffic.downloadBytesPerSecond,
+            totalBytes = traffic.downloadedBytes
+        )
+        Divider(modifier = Modifier.padding(horizontal = 16.dp))
+        TrafficMetric(
+            label = stringResource(R.string.proxy_traffic_upload),
+            icon = Icons.Filled.KeyboardArrowUp,
+            bytesPerSecond = traffic.uploadBytesPerSecond,
+            totalBytes = traffic.uploadedBytes
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TrafficMetric(label: String, icon: ImageVector, bytesPerSecond: Long, totalBytes: Long) {
+    val context = LocalContext.current
+    val rate = Formatter.formatShortFileSize(context, bytesPerSecond)
+    val total = Formatter.formatShortFileSize(context, totalBytes)
+    ListItem(
+        headlineText = { Text(stringResource(R.string.proxy_traffic_rate, rate)) },
+        overlineText = { Text(label) },
+        supportingText = { Text(stringResource(R.string.proxy_traffic_total, total)) },
+        leadingContent = { Icon(icon, contentDescription = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+internal fun ProxyLogsScreen(
+    listState: LazyListState,
+    filter: LogLevel?,
+    onFilterChange: (LogLevel?) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val filteredLogs by remember(filter) {
+        derivedStateOf {
+            val logs = Logger.items.toList()
+            (if (filter == null) logs else logs.filter { it.level == filter }).asReversed()
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(null, LogLevel.DEBUG, LogLevel.ERROR).forEach { level ->
+                FilterChip(
+                    selected = filter == level,
+                    onClick = {
+                        if (filter != level) {
+                            scope.launch {
+                                listState.scrollToItem(0)
+                                onFilterChange(level)
+                            }
+                        }
                     },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                    label = { Text(stringResource(level.label)) }
                 )
-                Divider(Modifier.padding(horizontal = 16.dp))
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = listState,
+                reverseLayout = true,
+                verticalArrangement = Arrangement.Top,
+                contentPadding = PaddingValues(top = 4.dp)
+            ) {
+                // Keep a stable bottom item so new logs do not move a reader away from either anchor.
+                item(key = "bottom") { Spacer(Modifier.height(8.dp)) }
+                items(filteredLogs, key = { it.id }) { item ->
+                    ListItem(
+                        headlineText = { Text(item.content, fontFamily = FontFamily.Monospace) },
+                        overlineText = {
+                            Text(
+                                stringResource(item.level.label),
+                                color = if (item.level == LogLevel.ERROR) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                    )
+                    Divider(Modifier.padding(horizontal = 16.dp))
+                }
+            }
+            if (filteredLogs.isEmpty()) {
+                Text(
+                    stringResource(if (Logger.items.isEmpty()) R.string.proxy_logs_empty else R.string.proxy_logs_filter_empty),
+                    modifier = Modifier.align(Alignment.Center),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (listState.canScrollBackward) {
+                SmallFloatingActionButton(
+                    onClick = { scope.launch { listState.animateScrollToItem(0) } },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                ) {
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.proxy_logs_bottom))
+                }
             }
         }
     }
 }
+
+private val LogLevel?.label: Int
+    get() = when (this) {
+        null -> R.string.proxy_logs_all
+        LogLevel.DEBUG -> R.string.proxy_log_debug
+        LogLevel.ERROR -> R.string.proxy_log_error
+    }

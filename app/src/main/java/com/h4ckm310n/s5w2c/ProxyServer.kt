@@ -10,8 +10,9 @@ import java.net.ServerSocket
 import java.net.Socket
 import kotlin.concurrent.thread
 
-class ProxyServer(
+internal class ProxyServer(
     private val networkManager: NetworkManager,
+    private val traffic: ProxyTrafficCounter,
     private val onFailure: (Exception) -> Unit
 ) {
     private val listenPort = (ConfigManager.getConfig("port") as String).toInt()
@@ -147,12 +148,14 @@ class ProxyServer(
                         val destination = InetSocketAddress(addr, port)
                         it.connect(destination)
                         it.send(DatagramPacket(data, data.size, destination))
+                        traffic.recordUpload(data.size)
 
                         val responseHeader = buff.copyOfRange(0, offset)
                         val packet = DatagramPacket(buff, bufferSize)
                         it.receive(packet)
                         client.data = responseHeader + buff.copyOfRange(0, packet.length)
                         udpServer.send(client)
+                        traffic.recordDownload(packet.length)
                     }
                 } finally {
                     forget(target)
@@ -251,7 +254,7 @@ class ProxyServer(
             outputStream.flush()
         }
 
-        fun forward(inputStream: InputStream, outputStream: OutputStream) {
+        fun forward(inputStream: InputStream, outputStream: OutputStream, onForwarded: (Int) -> Unit) {
             var t = System.currentTimeMillis()
             var n: Int
             val buff = ByteArray(bufferSize)
@@ -267,6 +270,7 @@ class ProxyServer(
                     }
                     outputStream.write(buff, 0, n)
                     outputStream.flush()
+                    onForwarded(n)
                     t = System.currentTimeMillis()
                 } catch (e: Exception) {
                     break
@@ -295,8 +299,8 @@ class ProxyServer(
             val targetInputStream = target.getInputStream()
             val targetOutputStream = target.getOutputStream()
 
-            val job = thread { forward(clientInputStream, targetOutputStream) }
-            forward(targetInputStream, clientOutputStream)
+            val job = thread { forward(clientInputStream, targetOutputStream, traffic::recordUpload) }
+            forward(targetInputStream, clientOutputStream, traffic::recordDownload)
             job.join()
 
         } catch (e: Exception) {

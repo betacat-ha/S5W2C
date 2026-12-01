@@ -12,6 +12,7 @@ import androidx.annotation.StringRes
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -29,6 +30,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Divider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -39,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -51,6 +55,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -83,6 +88,9 @@ class SettingsActivity : ComponentActivity() {
                 var startOnBoot by remember { mutableStateOf(ProxyBootSettings.isStartOnBootEnabled(this)) }
                 var liveActivity by remember {
                     mutableStateOf(ProxyNotificationSettings.liveActivityEnabled(this))
+                }
+                var liveSpeed by remember {
+                    mutableStateOf(ProxyNotificationSettings.liveActivitySpeed(this))
                 }
                 val supportsLiveActivity = ProxyNotificationSettings.supportsLiveActivity
                 LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
@@ -136,6 +144,17 @@ class SettingsActivity : ComponentActivity() {
                                 ProxyService.refreshNotification(this@SettingsActivity)
                             }
                         )
+                    }
+                    if (supportsLiveActivity) {
+                        item {
+                            LiveActivitySpeedSetting(liveSpeed) { speed ->
+                                if (speed != liveSpeed) {
+                                    ProxyNotificationSettings.setLiveActivitySpeed(this@SettingsActivity, speed)
+                                    liveSpeed = speed
+                                    if (liveActivity) ProxyService.refreshNotification(this@SettingsActivity)
+                                }
+                            }
+                        }
                     }
                     item {
                         Divider(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
@@ -226,6 +245,35 @@ private fun SettingsGroupHeading(@StringRes title: Int) {
             .semantics { heading() },
         color = MaterialTheme.colorScheme.primary,
         style = MaterialTheme.typography.titleSmall
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LiveActivitySpeedSetting(current: LiveActivitySpeed, onSelect: (LiveActivitySpeed) -> Unit) {
+    var menuOpen by remember { mutableStateOf(false) }
+    ListItem(
+        headlineText = { Text(stringResource(R.string.proxy_live_activity_speed)) },
+        trailingContent = {
+            Box {
+                TextButton(onClick = { menuOpen = true }) {
+                    Text(stringResource(current.label))
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    LiveActivitySpeed.values().forEach { speed ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(speed.label)) },
+                            modifier = Modifier.semantics { selected = speed == current },
+                            onClick = {
+                                menuOpen = false
+                                onSelect(speed)
+                            }
+                        )
+                    }
+                }
+            }
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
     )
 }
 
