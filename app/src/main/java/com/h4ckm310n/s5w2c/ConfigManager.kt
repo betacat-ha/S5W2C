@@ -1,5 +1,6 @@
 package com.h4ckm310n.s5w2c
 
+import android.content.Context
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -9,11 +10,15 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+val Context.configDataStore by preferencesDataStore(name = "s5w2c_configs")
 
 object ConfigManager {
-    private val defaultConfigs = mutableMapOf<String, Any>(
+    private val defaultConfigs = mapOf(
         "timeout" to "10",
         "port" to "3111",
         "forward_buff_size" to "32"
@@ -24,21 +29,22 @@ object ConfigManager {
         "forward_buff_size" to "Buffer Size (kb)"
     )
     private val configs = mutableMapOf<String, Any>()
+    private val initLock = Mutex()
     private lateinit var dataStore: DataStore<Preferences>
 
-    suspend fun initConfig(newDataStore: DataStore<Preferences>) {
-        dataStore = newDataStore
-        // Config data exists in local storage
-        if (dataStore.data.map { it.contains(stringPreferencesKey("timeout")) }.first()) {
-            val keys = dataStore.data.map { it.asMap().keys }.first()
-            keys.forEach { key ->
-                configs[key.name] = dataStore.data.map { it[key] }.first()!!
+    suspend fun initConfig(newDataStore: DataStore<Preferences>) = initLock.withLock {
+        if (::dataStore.isInitialized) return@withLock
+        val saved = newDataStore.data.first()
+        val preferences = if (saved.contains(stringPreferencesKey("timeout"))) {
+            saved
+        } else {
+            newDataStore.edit { preferences ->
+                defaultConfigs.forEach { (key, value) -> preferences[stringPreferencesKey(key)] = value }
             }
-            return
         }
-
-        write(defaultConfigs)
         configs.putAll(defaultConfigs)
+        preferences.asMap().forEach { (key, value) -> configs[key.name] = value }
+        dataStore = newDataStore
     }
 
     suspend fun update(newConfigs: MutableList<MutableState<SettingItem>>) {
@@ -76,7 +82,7 @@ object ConfigManager {
         }
     }
 
-    private fun getConfigs(configs: MutableMap<String, Any>): MutableList<MutableState<SettingItem>> {
+    private fun getConfigs(configs: Map<String, Any>): MutableList<MutableState<SettingItem>> {
         val items = mutableStateListOf<MutableState<SettingItem>>()
         configs.forEach { (name, value) ->
             items.add(mutableStateOf(SettingItem(name, value)))

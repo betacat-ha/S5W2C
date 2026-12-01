@@ -1,4 +1,24 @@
 <resources>
     <string name="app_name">S5W2C</string>
     <string name="title_activity_settings">SettingsActivity</string>
+    <string name="proxy_running">代理正在运行</string>
+    <string name="proxy_starting">正在启动代理…</string>
+    <string name="proxy_stopped">代理已停止</string>
+    <string name="proxy_start">开启</string>
+    <string name="proxy_stop">关闭</string>
+    <string name="proxy_start_blocked">请打开 S5W2C 启动代理</string>
+    <string name="proxy_policy_stop">当前设备限制代理在后台运行</string>
+    <string name="proxy_notification_channel">代理服务</string>
+    <string name="proxy_start_on_boot">开机自启</string>
+    <string name="proxy_start_on_boot_description">若重启前代理处于开启状态，则自动启动</string>
+    <string name="proxy_add_widget">添加桌面小组件</string>
+    <string name="proxy_add_widget_manually">请从桌面的小组件列表添加 S5W2C</string>
+    <string name="proxy_notifications">通知</string>
+    <string name="proxy_notifications_description">在 Android 通知设置中开启或关闭</string>
+    <string name="proxy_notifications_settings_unavailable">无法打开系统通知设置</string>
+    <string name="proxy_live_activity">Live Activity</string>
+    <string name="proxy_live_activity_description">代理运行时请求在状态栏和锁屏显示实时动态</string>
+    <string name="proxy_live_activity_unsupported">需要 Android 16 QPR2 或更高版本</string>
+    <string name="proxy_live_activity_notifications_required">请先开启通知</string>
+    <string name="proxy_boot_save_failed">无法将开机恢复状态保存到设备</string>
 </resources>

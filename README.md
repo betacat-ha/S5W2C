@@ -5,6 +5,14 @@ S5W2C is an Android application as a Socks5 proxy server. It receives requests f
 
 ![](img/screenshot.jpg)
 
+## Background operation
+
+- Start the proxy in S5W2C, then allow notifications on Android 13 or later to see the running status and Stop action in the notification shade.
+- Edit Android Quick Settings to add the S5W2C tile. In S5W2C settings, use **添加桌面小组件** to pin the widget, or add it from the launcher's widget picker. Both controls display the service state and can start or stop the proxy.
+- The **通知** switch opens Android notification settings. On Android 16 QPR2 and later, **Live Activity** asks Android to promote the running proxy notification when notifications are enabled.
+- The foreground service keeps running when the app screen closes or is removed from Recents. Android can restart it after reclaiming its process.
+- Turn on **开机自启** in S5W2C settings to restore the proxy after reboot and unlock if you left it enabled. The switch is off by default and takes effect immediately. Stopping the proxy before reboot keeps it off.
+
 ## Use Case
 Some destination addresses or network protocols are forbidden when using WiFi or Ethernet, but available when using mobile data. S5W2C can be used to bypass these limitations in such cases.
 

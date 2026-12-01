@@ -1,12 +1,6 @@
 package com.h4ckm310n.s5w2c
 
-import android.annotation.SuppressLint
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import java.io.Closeable
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.DatagramPacket
@@ -14,81 +8,96 @@ import java.net.DatagramSocket
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.net.SocketException
 import kotlin.concurrent.thread
 
-object ProxyServer {
-    // Thread
-    private var serverThread: Thread? = null
-    private var stopListen = false
+class ProxyServer(
+    private val networkManager: NetworkManager,
+    private val onFailure: (Exception) -> Unit
+) {
+    private val listenPort = (ConfigManager.getConfig("port") as String).toInt()
+    private val bufferSize = (ConfigManager.getConfig("forward_buff_size") as String).toInt() * 1024
+    private val forwardTimeout = (ConfigManager.getConfig("timeout") as String).toInt() * 1000
+    private val commands = mapOf(0x01 to "CONNECT", 0x02 to "BIND", 0x03 to "UDP")
+    private val addressTypes = mapOf(0x01 to "IPV4", 0x03 to "DOMAIN", 0x04 to "IPV6")
+    private val sockets = mutableSetOf<Closeable>()
 
+    @Volatile
+    private var stopped = false
+
+    init {
+        require(listenPort in 1..65535) { "Invalid proxy port: $listenPort" }
+        require(bufferSize > 0) { "Buffer size must be positive" }
+    }
+
+    @Synchronized
     fun startServer() {
-        serverThread = thread { listen() }
-    }
-
-    fun stopServer() {
-        stopListen = true
-        if (!server!!.isClosed)
-            server!!.close()
-        if (!udpServer!!.isClosed)
-            udpServer!!.close()
-    }
-
-    // Server
-    private var PORT = (ConfigManager.getConfig("port") as String).toInt()
-
-    private val CMD = mapOf(0x01 to "CONNECT", 0x02 to "BIND", 0x03 to "UDP")
-    private val ATYP = mapOf(0x01 to "IPV4", 0x03 to "DOMAIN", 0x04 to "IPV6")
-
-    private var FORWARD_BUFF_SIZE = (ConfigManager.getConfig("forward_buff_size") as String).toInt() * 1024
-    private var FORWARD_TIMEOUT = (ConfigManager.getConfig("timeout") as String).toInt() * 1000
-    private var server: ServerSocket? = null
-    private var udpServer: DatagramSocket? = null
-
-    @SuppressLint("StaticFieldLeak")
-    var networkManager: NetworkManager? = null
-    fun listen() {
-        fun handleClient(client: Socket) {
-            Logger.log("Client: ${client.inetAddress.hostAddress!!}:${client.port}")
-            try {
-                if (handshake(client))
-                    handleRequest(client)
-                client.close()
-                Logger.log("Client closed")
-            } catch (e: Exception) {
-                client.close()
-                Logger.err("Client closed unexpectedly\n${e.stackTraceToString()}")
-            }
-        }
-
-        stopListen = false
-        Logger.items.clear()
+        if (stopped) return
         try {
-            networkManager!!.initNetwork()
+            val tcp = ServerSocket().also { sockets.add(it) }
+            tcp.reuseAddress = true
+            tcp.bind(InetSocketAddress(listenPort))
+            val udp = DatagramSocket(null).also { sockets.add(it) }
+            udp.bind(InetSocketAddress(listenPort))
+            networkManager.initNetwork()
+            thread(name = "S5W2C TCP") { listen(tcp) }
+            thread(name = "S5W2C UDP") { listenUDP(udp) }
+        } catch (e: Exception) {
+            stopServer()
+            throw e
+        }
+    }
 
-            server = ServerSocket(PORT)
-            thread { listenUDP() }
+    @Synchronized
+    fun stopServer() {
+        if (stopped) return
+        stopped = true
+        sockets.forEach { socket -> runCatching { socket.close() } }
+        sockets.clear()
+        networkManager.close()
+    }
 
-            var client: Socket?
-            while (!stopListen) {
-                if (networkManager!!.wifiNetwork == null || networkManager!!.cellularNetwork == null)
-                    continue
-                client = server!!.accept()
+    @Synchronized
+    private fun track(socket: Closeable): Boolean {
+        if (stopped) {
+            socket.close()
+            return false
+        }
+        sockets.add(socket)
+        return true
+    }
+
+    @Synchronized
+    private fun forget(socket: Closeable) {
+        sockets.remove(socket)
+    }
+
+    private fun listen(server: ServerSocket) {
+        try {
+            while (networkManager.awaitNetworks()) {
+                val client = server.accept()
+                if (!track(client)) break
                 thread { handleClient(client) }
             }
-            server!!.close()
-            Logger.log("Server closed")
-        } catch (e: SocketException) {
-            if (stopListen)
-                Logger.log("Server closed")
-            else
-                Logger.err("Server closed unexpectedly\n${e.stackTraceToString()}")
         } catch (e: Exception) {
-            Logger.err("Server closed unexpectedly\n${e.stackTraceToString()}")
+            if (!stopped) onFailure(e)
         }
     }
 
-    fun listenUDP() {
+    private fun handleClient(client: Socket) {
+        try {
+            client.use {
+                Logger.log("Client: ${it.inetAddress.hostAddress}:${it.port}")
+                if (handshake(it)) handleRequest(it)
+            }
+            Logger.log("Client closed")
+        } catch (e: Exception) {
+            if (!stopped) Logger.err("Client closed unexpectedly\n${e.stackTraceToString()}")
+        } finally {
+            forget(client)
+        }
+    }
+
+    private fun listenUDP(udpServer: DatagramSocket) {
         fun handleUDPRequest(client: DatagramPacket) {
             try {
                 var addr = ""
@@ -99,7 +108,7 @@ object ProxyServer {
                 }
 
                 var offset = 0
-                when (ATYP[buff[3].toInt()]) {
+                when (addressTypes[buff[3].toInt()]) {
                     "DOMAIN" -> {
                         val ndomain = buff[4].toInt()
                         addr = String(buff.copyOfRange(5, 5 + ndomain))
@@ -129,42 +138,39 @@ object ProxyServer {
                 offset += 2
                 val data = buff.copyOfRange(offset, client.length)
 
+                val network = networkManager.cellularNetwork ?: return
                 val target = DatagramSocket()
-                networkManager!!.cellularNetwork!!.bindSocket(target)
-                target.connect(InetSocketAddress(addr, port))
+                if (!track(target)) return
+                try {
+                    target.use {
+                        network.bindSocket(it)
+                        val destination = InetSocketAddress(addr, port)
+                        it.connect(destination)
+                        it.send(DatagramPacket(data, data.size, destination))
 
-                // Send to target
-                var packet = DatagramPacket(data, data.size, InetSocketAddress(addr, port))
-                target.send(packet)
-
-                // Send to client
-                val resp = buff.copyOfRange(0, offset)
-                packet = DatagramPacket(buff, FORWARD_BUFF_SIZE)
-                target.receive(packet)
-                client.data = resp + buff.copyOfRange(0, packet.length)
-                udpServer!!.send(client)
+                        val responseHeader = buff.copyOfRange(0, offset)
+                        val packet = DatagramPacket(buff, bufferSize)
+                        it.receive(packet)
+                        client.data = responseHeader + buff.copyOfRange(0, packet.length)
+                        udpServer.send(client)
+                    }
+                } finally {
+                    forget(target)
+                }
             } catch (e: Exception) {
-                Logger.err("Failed to forward UDP packet\n${e.stackTraceToString()}")
+                if (!stopped) Logger.err("Failed to forward UDP packet\n${e.stackTraceToString()}")
             }
         }
 
         try {
-            udpServer = DatagramSocket(PORT)
-            var client: DatagramPacket?
-            while (!stopListen) {
-                if (networkManager!!.wifiNetwork == null || networkManager!!.cellularNetwork == null)
-                    continue
-                val buff = ByteArray(FORWARD_BUFF_SIZE)
-                client = DatagramPacket(buff, FORWARD_BUFF_SIZE)
-                udpServer!!.receive(client)
+            while (networkManager.awaitNetworks()) {
+                val buff = ByteArray(bufferSize)
+                val client = DatagramPacket(buff, buff.size)
+                udpServer.receive(client)
                 thread { handleUDPRequest(client) }
             }
-            udpServer!!.close()
         } catch (e: Exception) {
-            if (stopListen)
-                Logger.log("UDP server closed")
-            else
-                Logger.err("UDP server closed unexpectedly\n${e.stackTraceToString()}")
+            if (!stopped) onFailure(e)
         }
     }
 
@@ -197,7 +203,7 @@ object ProxyServer {
         val cmd = buff[1]
         val type = buff[3]
         var addr = ""
-        when (ATYP[type.toInt()]) {
+        when (addressTypes[type.toInt()]) {
             "DOMAIN" -> {
                 inputStream.read(buff, 0, 1)
                 val ndomain = buff[0].toInt()
@@ -223,7 +229,7 @@ object ProxyServer {
         inputStream.read(buff, 0, 2)
         val port = ((buff[0].toInt() and 0xff) shl 8) or (buff[1].toInt() and 0xff)
 
-        when (CMD[cmd.toInt()]) {
+        when (commands[cmd.toInt()]) {
             "CONNECT" -> {
                 handleConnect(client, addr, port)
             }
@@ -240,7 +246,7 @@ object ProxyServer {
         fun sendConnectResponse(rep: Byte) {
             val outputStream = client.getOutputStream()
             val addrBytes = client.localAddress.address
-            val portBytes = byteArrayOf(((PORT and 0xff00) shr 8).toByte(), (PORT and 0xff).toByte())
+            val portBytes = byteArrayOf((listenPort shr 8).toByte(), listenPort.toByte())
             outputStream.write(byteArrayOf(0x05.toByte(), rep, 0x00.toByte(), 0x01.toByte()) + addrBytes + portBytes)
             outputStream.flush()
         }
@@ -248,13 +254,13 @@ object ProxyServer {
         fun forward(inputStream: InputStream, outputStream: OutputStream) {
             var t = System.currentTimeMillis()
             var n: Int
-            val buff = ByteArray(FORWARD_BUFF_SIZE)
+            val buff = ByteArray(bufferSize)
             while (true) {
                 try {
                     n = inputStream.read(buff)
                     if (n <= 0) {
                         // Timeout
-                        if (System.currentTimeMillis() - t > FORWARD_TIMEOUT)
+                        if (System.currentTimeMillis() - t > forwardTimeout)
                             break
                         Thread.sleep(1000)
                         continue
@@ -270,18 +276,20 @@ object ProxyServer {
 
         Logger.log("Target: $addr:$port")
         // Connect to target
-        val target: Socket?
-        try {
-            target = networkManager!!.cellularNetwork!!.socketFactory.createSocket(addr, port)
+        val network = networkManager.cellularNetwork ?: run {
+            sendConnectResponse(0x01.toByte())
+            return
+        }
+        val target = try {
+            network.socketFactory.createSocket(addr, port)
         } catch (e: Exception) {
             sendConnectResponse(0x01.toByte())
             Logger.err("Failed to connect target\n${e.stackTraceToString()}")
             return
         }
-        sendConnectResponse(0x00.toByte())
-
-        // Forward data
+        if (!track(target)) return
         try {
+            sendConnectResponse(0x00.toByte())
             val clientInputStream = client.getInputStream()
             val clientOutputStream = client.getOutputStream()
             val targetInputStream = target.getInputStream()
@@ -292,8 +300,9 @@ object ProxyServer {
             job.join()
 
         } catch (e: Exception) {
-            Logger.err("Failed to forward\n${e.stackTraceToString()}")
+            if (!stopped) Logger.err("Failed to forward\n${e.stackTraceToString()}")
         } finally {
+            forget(target)
             target.close()
             Logger.log("$addr Target closed")
         }
@@ -303,7 +312,7 @@ object ProxyServer {
         fun sendUDPResponse() {
             val outputStream = client.getOutputStream()
             val addrBytes = client.localAddress.address
-            val portBytes = byteArrayOf(((PORT and 0xff00) shr 8).toByte(), (PORT and 0xff).toByte())
+            val portBytes = byteArrayOf((listenPort shr 8).toByte(), listenPort.toByte())
             outputStream.write(byteArrayOf(0x05.toByte(), 0x00.toByte(), 0x00.toByte(), 0x01.toByte()) + addrBytes + portBytes)
             outputStream.flush()
         }

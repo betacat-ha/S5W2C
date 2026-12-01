@@ -1,10 +1,14 @@
 package com.h4ckm310n.s5w2c
 
-import android.content.Context
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,43 +17,61 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.lifecycleScope
 import com.h4ckm310n.s5w2c.ui.theme.S5W2CTheme
 import kotlinx.coroutines.launch
-
-val Context.configDataStore by preferencesDataStore(name="s5w2c_configs")
+import java.io.IOException
 
 class MainActivity : ComponentActivity() {
+    private val configReady = mutableStateOf(false)
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) ProxyService.refreshNotification(this)
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        lifecycleScope.launch { ConfigManager.initConfig(configDataStore) }
+        ProxyWidgetProvider.updateAll(this)
+        lifecycleScope.launch {
+            try {
+                ConfigManager.initConfig(configDataStore)
+                configReady.value = true
+            } catch (e: IOException) {
+                Logger.err("Unable to load settings\n${e.stackTraceToString()}")
+            }
+        }
         setContent {
+            val state by ProxyService.state.collectAsState()
+            LaunchedEffect(state) {
+                if (state != ProxyState.STOPPED) requestNotificationPermission()
+            }
             S5W2CTheme {
                 Column(modifier = Modifier.padding(10.dp)) {
-                    val enabled = remember {
-                        mutableStateOf(false)
-                    }
                     Row(modifier = Modifier.padding(10.dp)) {
                         Button(onClick = {
-                            if (enabled.value)
-                                disableService(applicationContext)
-                            else
-                                enableService(applicationContext)
-                            enabled.value = !enabled.value
+                            if (state == ProxyState.STOPPED) {
+                                if (!ProxyService.start(this@MainActivity)) {
+                                    Toast.makeText(this@MainActivity, R.string.proxy_policy_stop, Toast.LENGTH_SHORT).show()
+                                }
+                            } else {
+                                ProxyService.stop(this@MainActivity)
+                            }
                         }) {
-                            Text(text = if (enabled.value) "关闭" else "开启")
+                            Text(stringResource(state.action))
                         }
                         Spacer(modifier = Modifier.padding(10.dp))
                         Button(onClick = { Logger.clearLogs() }) {
                             Text(text = "清空日志")
                         }
                         Spacer(modifier = Modifier.padding(10.dp))
-                        Button(onClick = {
+                        Button(enabled = configReady.value, onClick = {
                             val intent = Intent(baseContext, SettingsActivity::class.java)
                             startActivity(intent)
                         }) {
@@ -57,6 +79,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    Text(stringResource(state.status))
                     Text(text = "运行日志")
                     Spacer(modifier = Modifier.padding(5.dp))
                     LazyColumn {
@@ -69,12 +92,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun enableService(context: Context) {
-        context.startForegroundService(Intent(context, ProxyService::class.java))
-    }
-
-    private fun disableService(context: Context) {
-        context.stopService(Intent(context, ProxyService::class.java))
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) return
+        val preferences = getPreferences(MODE_PRIVATE)
+        if (preferences.getBoolean("notification_permission_requested", false)) return
+        preferences.edit().putBoolean("notification_permission_requested", true).apply()
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 }
 
