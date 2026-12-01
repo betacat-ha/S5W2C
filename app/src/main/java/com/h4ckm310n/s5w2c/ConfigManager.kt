@@ -1,6 +1,7 @@
 package com.h4ckm310n.s5w2c
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,9 +25,9 @@ object ConfigManager {
         "forward_buff_size" to "32"
     )
     private val displayNames = mapOf(
-        "timeout" to "Forward timeout (s)",
-        "port" to "Listen port",
-        "forward_buff_size" to "Buffer Size (kb)"
+        "timeout" to R.string.proxy_setting_timeout,
+        "port" to R.string.proxy_setting_port,
+        "forward_buff_size" to R.string.proxy_setting_buffer_size
     )
     private val configs = mutableMapOf<String, Any>()
     private val initLock = Mutex()
@@ -66,8 +67,9 @@ object ConfigManager {
         return configs[key]!!
     }
 
-    fun getDisplayName(configName: String): String {
-        return displayNames[configName]!!
+    @StringRes
+    fun getDisplayNameRes(configName: String): Int {
+        return displayNames.getValue(configName)
     }
 
     private suspend fun write(newConfigs: Map<String, Any>) {

@@ -24,40 +24,41 @@ class ProxyLogsScreenTest {
             Intent(instrumentation.targetContext, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
+        val bottomButton = activity.getString(R.string.proxy_logs_bottom)
         try {
             instrumentation.runOnMainSync {
                 Logger.clearLogs()
                 repeat(60) { Logger.log("Test debug $it") }
             }
-            tap(text = "日志")
+            tap(text = activity.getString(R.string.proxy_nav_logs))
             await("latest log on entry") { hasLog("Test debug 59") }
-            assertFalse(hasBottomButton())
+            assertFalse(hasBottomButton(bottomButton))
 
             val screen = Rect().also { ui.rootInActiveWindow.getBoundsInScreen(it) }
             val x = screen.centerX()
             val startY = screen.top + screen.height() / 3
             val endY = screen.top + screen.height() * 2 / 3
             shell("input swipe $x $startY $x $endY 650")
-            await("return to bottom button") { hasBottomButton() }
+            await("return to bottom button") { hasBottomButton(bottomButton) }
             SystemClock.sleep(400)
             val history = historyPositions()
             assertTrue(history.isNotEmpty())
 
             instrumentation.runOnMainSync { Logger.log("Test debug appended") }
             instrumentation.waitForIdleSync()
-            assertTrue(hasBottomButton())
+            assertTrue(hasBottomButton(bottomButton))
             assertFalse(hasLog("Test debug appended"))
             assertEquals(history, historyPositions())
 
-            tap(description = "回到底部")
-            await("return to the latest debug entry") { hasLog("Test debug appended") && !hasBottomButton() }
+            tap(description = bottomButton)
+            await("return to the latest debug entry") { hasLog("Test debug appended") && !hasBottomButton(bottomButton) }
             instrumentation.runOnMainSync { Logger.err("Test error appended at bottom") }
             await("automatically follow an incoming entry") { hasLog("Test error appended at bottom") }
-            assertFalse(hasBottomButton())
+            assertFalse(hasBottomButton(bottomButton))
 
-            tap(text = "Error")
+            tap(text = activity.getString(R.string.proxy_log_error))
             await("Error filter") { hasLog("Test error appended at bottom") && !hasLog("Test debug appended") }
-            tap(text = "Debug")
+            tap(text = activity.getString(R.string.proxy_log_debug))
             await("Debug filter") { hasLog("Test debug appended") && !hasLog("Test error appended at bottom") }
         } finally {
             instrumentation.runOnMainSync {
@@ -69,7 +70,7 @@ class ProxyLogsScreenTest {
 
     private fun hasLog(text: String) = nodes().any { it.text?.toString() == text }
 
-    private fun hasBottomButton() = nodes().any { it.contentDescription?.toString() == "回到底部" }
+    private fun hasBottomButton(description: String) = nodes().any { it.contentDescription?.toString() == description }
 
     private fun historyPositions() = nodes()
         .filter { it.text?.startsWith("Test debug ") == true }

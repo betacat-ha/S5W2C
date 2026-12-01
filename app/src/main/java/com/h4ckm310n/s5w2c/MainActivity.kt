@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
                 ConfigManager.initConfig(configDataStore)
                 configReady.value = true
             } catch (e: IOException) {
-                Logger.err("Unable to load settings\n${e.stackTraceToString()}")
+                Logger.err(getString(R.string.proxy_log_settings_load_failed, e.stackTraceToString()))
             }
         }
         setContent {

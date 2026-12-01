@@ -179,12 +179,12 @@ class SettingsActivity : ComponentActivity() {
                             Button(enabled = canSave, onClick = {
                                 runBlocking { ConfigManager.update(configs) }
                                 ProxyService.stop(applicationContext)
-                            }) { Text("保存") }
-                            Button(onClick = { finish() }) { Text("取消") }
+                            }) { Text(stringResource(R.string.proxy_settings_save)) }
+                            Button(onClick = { finish() }) { Text(stringResource(R.string.proxy_settings_cancel)) }
                             Button(onClick = {
                                 configs.clear()
                                 configs.addAll(ConfigManager.getDefaultConfigs())
-                            }) { Text("恢复默认") }
+                            }) { Text(stringResource(R.string.proxy_settings_reset)) }
                         }
                     }
                 }
@@ -313,7 +313,7 @@ private fun SettingInputItem(item: MutableState<SettingItem>) {
     OutlinedTextField(
         modifier = Modifier.fillMaxWidth(),
         label = {
-            Text(ConfigManager.getDisplayName(name), fontSize = 15.sp)
+            Text(stringResource(ConfigManager.getDisplayNameRes(name)), fontSize = 15.sp)
         },
         value = value,
         onValueChange = { newValue ->

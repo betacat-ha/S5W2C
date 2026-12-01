@@ -1,5 +1,6 @@
 package com.h4ckm310n.s5w2c
 
+import android.content.Context
 import java.io.Closeable
 import java.io.InputStream
 import java.io.OutputStream
@@ -11,6 +12,7 @@ import java.net.Socket
 import kotlin.concurrent.thread
 
 internal class ProxyServer(
+    private val context: Context,
     private val networkManager: NetworkManager,
     private val traffic: ProxyTrafficCounter,
     private val onFailure: (Exception) -> Unit
@@ -87,12 +89,14 @@ internal class ProxyServer(
     private fun handleClient(client: Socket) {
         try {
             client.use {
-                Logger.log("Client: ${it.inetAddress.hostAddress}:${it.port}")
+                Logger.log(context.getString(R.string.proxy_log_client, it.inetAddress.hostAddress, it.port))
                 if (handshake(it)) handleRequest(it)
             }
-            Logger.log("Client closed")
+            Logger.log(context.getString(R.string.proxy_log_client_closed))
         } catch (e: Exception) {
-            if (!stopped) Logger.err("Client closed unexpectedly\n${e.stackTraceToString()}")
+            if (!stopped) {
+                Logger.err(context.getString(R.string.proxy_log_client_closed_unexpectedly, e.stackTraceToString()))
+            }
         } finally {
             forget(client)
         }
@@ -104,7 +108,7 @@ internal class ProxyServer(
                 var addr = ""
                 val buff = client.data
                 if (buff[2] != 0x00.toByte()) {
-                    Logger.err("UDP fragmentation not supported")
+                    Logger.err(context.getString(R.string.proxy_log_udp_fragmentation_unsupported))
                     return
                 }
 
@@ -126,7 +130,7 @@ internal class ProxyServer(
                     }
 
                     "IPV6" -> {
-                        Logger.err("IPV6 not supported yet")
+                        Logger.err(context.getString(R.string.proxy_log_ipv6_unsupported))
                     }
                 }
 
@@ -161,7 +165,9 @@ internal class ProxyServer(
                     forget(target)
                 }
             } catch (e: Exception) {
-                if (!stopped) Logger.err("Failed to forward UDP packet\n${e.stackTraceToString()}")
+                if (!stopped) {
+                    Logger.err(context.getString(R.string.proxy_log_udp_forward_failed, e.stackTraceToString()))
+                }
             }
         }
 
@@ -185,7 +191,7 @@ internal class ProxyServer(
         val version = buff[0]
         val nmethod = buff[1]
         if (version != 0x05.toByte() || nmethod < 1.toByte()) {
-            Logger.err("Invalid handshake: ${version.toInt()} ${nmethod.toInt()}")
+            Logger.err(context.getString(R.string.proxy_log_handshake_invalid, version.toInt(), nmethod.toInt()))
             outputStream.write(byteArrayOf(0x05.toByte(), 0xff.toByte()))
             outputStream.flush()
             return false
@@ -194,7 +200,7 @@ internal class ProxyServer(
 
         outputStream.write(byteArrayOf(0x05.toByte(), 0x00.toByte()))
         outputStream.flush()
-        Logger.log("Handshake success")
+        Logger.log(context.getString(R.string.proxy_log_handshake_succeeded))
         return true
     }
 
@@ -223,7 +229,7 @@ internal class ProxyServer(
             }
             "IPV6" -> {
                 inputStream.read(buff, 0, 16)
-                Logger.err("IPV6 not supported yet")
+                Logger.err(context.getString(R.string.proxy_log_ipv6_unsupported))
             }
         }
         if (addr == "")
@@ -237,7 +243,7 @@ internal class ProxyServer(
                 handleConnect(client, addr, port)
             }
             "BIND" -> {
-                Logger.err("BIND not supported yet")
+                Logger.err(context.getString(R.string.proxy_log_bind_unsupported))
             }
             "UDP" -> {
                 handleUDPAssociate(client, addr, port)
@@ -278,7 +284,7 @@ internal class ProxyServer(
             }
         }
 
-        Logger.log("Target: $addr:$port")
+        Logger.log(context.getString(R.string.proxy_log_target, addr, port))
         // Connect to target
         val network = networkManager.cellularNetwork ?: run {
             sendConnectResponse(0x01.toByte())
@@ -288,7 +294,7 @@ internal class ProxyServer(
             network.socketFactory.createSocket(addr, port)
         } catch (e: Exception) {
             sendConnectResponse(0x01.toByte())
-            Logger.err("Failed to connect target\n${e.stackTraceToString()}")
+            Logger.err(context.getString(R.string.proxy_log_target_connect_failed, e.stackTraceToString()))
             return
         }
         if (!track(target)) return
@@ -304,11 +310,13 @@ internal class ProxyServer(
             job.join()
 
         } catch (e: Exception) {
-            if (!stopped) Logger.err("Failed to forward\n${e.stackTraceToString()}")
+            if (!stopped) {
+                Logger.err(context.getString(R.string.proxy_log_forward_failed, e.stackTraceToString()))
+            }
         } finally {
             forget(target)
             target.close()
-            Logger.log("$addr Target closed")
+            Logger.log(context.getString(R.string.proxy_log_target_closed, addr))
         }
     }
 
@@ -322,7 +330,7 @@ internal class ProxyServer(
         }
 
         if (addr != "0.0.0.0")
-            Logger.log("UDP Client: $addr:$port")
+            Logger.log(context.getString(R.string.proxy_log_udp_client, addr, port))
         sendUDPResponse()
 
         // Wait for UDP

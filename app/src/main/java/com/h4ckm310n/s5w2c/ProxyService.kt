@@ -6,8 +6,10 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.IBinder
+import android.os.LocaleList
 import android.os.SystemClock
 import android.text.format.Formatter
 import kotlinx.coroutines.CancellationException
@@ -35,9 +37,23 @@ class ProxyService : Service() {
     private var trafficCounter: ProxyTrafficCounter? = null
     private var liveSpeed: LiveActivitySpeed? = null
     private var postedLiveRate: LiveRate? = null
+    private var notificationLocales = LocaleList.getEmptyLocaleList()
     private val notificationManager by lazy { getSystemService(NotificationManager::class.java) }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val locales = resources.configuration.locales
+        if (locales == notificationLocales) return
+        notificationLocales = locales
+        ProxyNotificationSettings.ensureChannel(this)
+        if (notificationManager.activeNotifications.any { it.id == NOTIFICATION_ID && it.tag == null }) {
+            val rate = liveSpeed?.let { liveRate(it, _traffic.value) }
+            notificationManager.notify(NOTIFICATION_ID, notification(state.value, rate))
+            postedLiveRate = rate
+        }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (state.value != ProxyState.STOPPED) {
@@ -69,14 +85,14 @@ class ProxyService : Service() {
         scope.launch {
             try {
                 ConfigManager.initConfig(configDataStore)
-                val proxy = ProxyServer(NetworkManager(applicationContext), counter) { error ->
+                val proxy = ProxyServer(applicationContext, NetworkManager(applicationContext), counter) { error ->
                     scope.launch { fail(error) }
                 }
                 server = proxy
                 withContext(Dispatchers.IO) { proxy.startServer() }
                 showForegroundNotification(ProxyState.RUNNING)
                 publish(ProxyState.RUNNING)
-                Logger.log("Service start")
+                Logger.log(getString(R.string.proxy_log_service_started))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -92,12 +108,12 @@ class ProxyService : Service() {
         trafficCounter?.let { _traffic.value = it.snapshot() }
         stopForeground(STOP_FOREGROUND_REMOVE)
         publish(ProxyState.STOPPED)
-        Logger.log("Service stop")
+        Logger.log(getString(R.string.proxy_log_service_stopped))
         super.onDestroy()
     }
 
     private fun fail(error: Exception) {
-        Logger.err("Server failed\n${error.stackTraceToString()}")
+        Logger.err(getString(R.string.proxy_log_server_failed, error.stackTraceToString()))
         stopSelf()
     }
 
@@ -131,6 +147,7 @@ class ProxyService : Service() {
         }
         val rate = liveSpeed?.let { liveRate(it, _traffic.value) }
         startForeground(NOTIFICATION_ID, notification(value, rate))
+        notificationLocales = resources.configuration.locales
         postedLiveRate = rate
     }
 

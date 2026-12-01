@@ -7,7 +7,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 
-class NetworkManager(context: Context) {
+class NetworkManager(private val context: Context) {
     private val connectivityManager = context.getSystemService(ConnectivityManager::class.java)
     private val callbacks = mutableListOf<ConnectivityManager.NetworkCallback>()
     private val networkLock = Object()
@@ -34,14 +34,14 @@ class NetworkManager(context: Context) {
                     cellularNetwork = network
                     networkLock.notifyAll()
                 }
-                Logger.log("Cellular available")
+                Logger.log(context.getString(R.string.proxy_log_cellular_available))
             }
 
             override fun onLost(network: Network) {
                 synchronized(networkLock) {
                     if (cellularNetwork == network) cellularNetwork = null
                 }
-                Logger.err("Cellular lost")
+                Logger.err(context.getString(R.string.proxy_log_cellular_lost))
             }
         }
         connectivityManager.requestNetwork(cellularRequest, cellularCallback)
@@ -54,18 +54,20 @@ class NetworkManager(context: Context) {
                     wifiNetwork = network
                     networkLock.notifyAll()
                 }
-                Logger.log("WiFi available")
+                Logger.log(context.getString(R.string.proxy_log_wifi_available))
             }
 
             override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
-                properties.linkAddresses.forEach { Logger.log("WiFi address: ${it.address.hostAddress}") }
+                properties.linkAddresses.forEach {
+                    Logger.log(context.getString(R.string.proxy_log_wifi_address, it.address.hostAddress))
+                }
             }
 
             override fun onLost(network: Network) {
                 synchronized(networkLock) {
                     if (wifiNetwork == network) wifiNetwork = null
                 }
-                Logger.err("WiFi lost")
+                Logger.err(context.getString(R.string.proxy_log_wifi_lost))
             }
         }
         connectivityManager.registerNetworkCallback(wifiRequest, wifiCallback)
@@ -88,7 +90,7 @@ class NetworkManager(context: Context) {
             try {
                 connectivityManager.unregisterNetworkCallback(it)
             } catch (e: IllegalArgumentException) {
-                Logger.err("Network callback already unregistered")
+                Logger.err(context.getString(R.string.proxy_log_callback_unregistered))
             }
         }
         callbacks.clear()
