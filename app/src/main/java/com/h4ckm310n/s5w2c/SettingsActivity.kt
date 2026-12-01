@@ -11,16 +11,24 @@ import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -33,11 +41,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,9 +54,20 @@ import androidx.core.text.isDigitsOnly
 import com.h4ckm310n.s5w2c.ui.theme.S5W2CTheme
 import kotlinx.coroutines.runBlocking
 
+private const val TIMEOUT_KEY = "timeout"
+private const val BUFFER_SIZE_KEY = "forward_buff_size"
+
+private val numericSettingRanges = mapOf(
+    TIMEOUT_KEY to 0..(Int.MAX_VALUE / 1000),
+    "port" to 1..65535,
+    BUFFER_SIZE_KEY to 1..(Int.MAX_VALUE / 1024)
+)
+private val bufferSizePresets = listOf(16, 32, 64)
+
 class SettingsActivity : ComponentActivity() {
     private var notificationsEnabled by mutableStateOf(false)
 
+    @OptIn(ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ProxyNotificationSettings.ensureChannel(this)
@@ -60,7 +80,10 @@ class SettingsActivity : ComponentActivity() {
                     mutableStateOf(ProxyNotificationSettings.liveActivityEnabled(this))
                 }
                 val supportsLiveActivity = ProxyNotificationSettings.supportsLiveActivity
-                LazyColumn(modifier = Modifier.padding(horizontal = 10.dp)) {
+                LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+                    item {
+                        SettingsGroupHeading(R.string.proxy_group_startup)
+                    }
                     item {
                         SettingsSwitch(
                             title = R.string.proxy_start_on_boot,
@@ -75,10 +98,14 @@ class SettingsActivity : ComponentActivity() {
                     item {
                         Button(
                             onClick = ::addDesktopWidget,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(vertical = 4.dp)
                         ) {
                             Text(stringResource(R.string.proxy_add_widget))
                         }
+                    }
+                    item {
+                        Divider(modifier = Modifier.padding(top = 8.dp))
+                        SettingsGroupHeading(R.string.proxy_group_notifications)
                     }
                     item {
                         SettingsSwitch(
@@ -106,24 +133,30 @@ class SettingsActivity : ComponentActivity() {
                         )
                     }
                     item {
-                        Divider()
-                        Row(modifier = Modifier.padding(10.dp)) {
-                            Button(onClick = {
+                        Divider(modifier = Modifier.padding(top = 8.dp))
+                        SettingsGroupHeading(R.string.proxy_group_parameters)
+                    }
+                    items(configs, key = { it.value.name }) { config ->
+                        SettingInputItem(config)
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                    item {
+                        val canSave = configs.all { state ->
+                            val config = state.value
+                            val number = (config.value as String).toIntOrNull()
+                            number != null && number in numericSettingRanges.getValue(config.name)
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(enabled = canSave, onClick = {
                                 runBlocking { ConfigManager.update(configs) }
                                 ProxyService.stop(applicationContext)
                             }) { Text("保存") }
-                            Spacer(modifier = Modifier.padding(10.dp))
                             Button(onClick = { finish() }) { Text("取消") }
-                            Spacer(modifier = Modifier.padding(10.dp))
                             Button(onClick = {
                                 configs.clear()
                                 configs.addAll(ConfigManager.getDefaultConfigs())
                             }) { Text("恢复默认") }
                         }
-                    }
-                    items(configs.size) {
-                        SettingInputItem(configs[it])
-                        Spacer(modifier = Modifier.padding(10.dp))
                     }
                 }
             }
@@ -171,6 +204,16 @@ class SettingsActivity : ComponentActivity() {
 }
 
 @Composable
+private fun SettingsGroupHeading(@StringRes title: Int) {
+    Text(
+        text = stringResource(title),
+        modifier = Modifier.padding(top = 12.dp, bottom = 6.dp).semantics { heading() },
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.titleSmall
+    )
+}
+
+@Composable
 private fun SettingsSwitch(
     @StringRes title: Int,
     @StringRes description: Int,
@@ -179,7 +222,7 @@ private fun SettingsSwitch(
     onCheckedChange: (Boolean) -> Unit
 ) {
     val label = stringResource(title)
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, modifier = Modifier.weight(1f))
             Switch(
@@ -197,20 +240,78 @@ private fun SettingsSwitch(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun SettingInputItem(item: MutableState<SettingItem>) {
+private fun SettingInputItem(item: MutableState<SettingItem>) {
+    val name = item.value.name
+    val value = item.value.value as String
+    val range = numericSettingRanges.getValue(name)
+    val number = value.toIntOrNull()?.takeIf { it in range }
+    val hasError = number == null
     OutlinedTextField(
+        modifier = Modifier.fillMaxWidth(),
         label = {
-            Text(ConfigManager.getDisplayName(item.value.name), color=Color.Black, fontSize=15.sp)
+            Text(ConfigManager.getDisplayName(name), fontSize = 15.sp)
         },
-        value = item.value.value as String,
+        value = value,
         onValueChange = { newValue ->
             if (newValue.isDigitsOnly())
-                item.value = item.value.copy(value=newValue)
+                item.value = item.value.copy(value = newValue)
         },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Number,
+            imeAction = ImeAction.Done
+        ),
         singleLine = true,
-        textStyle = TextStyle(color = Color.Black)
+        isError = hasError,
+        trailingIcon = if (name == TIMEOUT_KEY) {
+            {
+                Row {
+                    TimeoutStepButton(
+                        symbol = "−",
+                        description = R.string.proxy_timeout_decrease,
+                        enabled = number != null && number > range.first,
+                        onClick = { number?.let { item.value = item.value.copy(value = (it - 1).toString()) } }
+                    )
+                    TimeoutStepButton(
+                        symbol = "+",
+                        description = R.string.proxy_timeout_increase,
+                        enabled = number != null && number < range.last,
+                        onClick = { number?.let { item.value = item.value.copy(value = (it + 1).toString()) } }
+                    )
+                }
+            }
+        } else null,
+        supportingText = if (hasError) {
+            { Text(stringResource(R.string.proxy_numeric_setting_invalid, range.first, range.last)) }
+        } else null
     )
+    if (name == BUFFER_SIZE_KEY) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            bufferSizePresets.forEach { preset ->
+                FilterChip(
+                    selected = number == preset,
+                    onClick = { item.value = item.value.copy(value = preset.toString()) },
+                    label = { Text(stringResource(R.string.proxy_buffer_size_preset, preset)) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimeoutStepButton(
+    symbol: String,
+    @StringRes description: Int,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val label = stringResource(description)
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.semantics { contentDescription = label }
+    ) {
+        Text(symbol, modifier = Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.titleLarge)
+    }
 }
