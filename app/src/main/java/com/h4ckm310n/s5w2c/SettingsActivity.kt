@@ -24,11 +24,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -39,10 +45,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -51,7 +57,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.text.isDigitsOnly
-import com.h4ckm310n.s5w2c.ui.theme.S5W2CTheme
 import kotlinx.coroutines.runBlocking
 
 private const val TIMEOUT_KEY = "timeout"
@@ -73,14 +78,14 @@ class SettingsActivity : ComponentActivity() {
         ProxyNotificationSettings.ensureChannel(this)
         notificationsEnabled = ProxyNotificationSettings.notificationsEnabled(this)
         setContent {
-            S5W2CTheme {
+            ProxyNavigationLayout(ProxyTab.SETTINGS, onSwitchTab = ::returnToTab) {
                 val configs = remember { ConfigManager.getConfigs() }
                 var startOnBoot by remember { mutableStateOf(ProxyBootSettings.isStartOnBootEnabled(this)) }
                 var liveActivity by remember {
                     mutableStateOf(ProxyNotificationSettings.liveActivityEnabled(this))
                 }
                 val supportsLiveActivity = ProxyNotificationSettings.supportsLiveActivity
-                LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+                LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
                     item {
                         SettingsGroupHeading(R.string.proxy_group_startup)
                     }
@@ -98,13 +103,13 @@ class SettingsActivity : ComponentActivity() {
                     item {
                         Button(
                             onClick = ::addDesktopWidget,
-                            modifier = Modifier.padding(vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                         ) {
                             Text(stringResource(R.string.proxy_add_widget))
                         }
                     }
                     item {
-                        Divider(modifier = Modifier.padding(top = 8.dp))
+                        Divider(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
                         SettingsGroupHeading(R.string.proxy_group_notifications)
                     }
                     item {
@@ -133,12 +138,14 @@ class SettingsActivity : ComponentActivity() {
                         )
                     }
                     item {
-                        Divider(modifier = Modifier.padding(top = 8.dp))
+                        Divider(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
                         SettingsGroupHeading(R.string.proxy_group_parameters)
                     }
                     items(configs, key = { it.value.name }) { config ->
-                        SettingInputItem(config)
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Column(Modifier.padding(horizontal = 16.dp)) {
+                            SettingInputItem(config)
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
                     }
                     item {
                         val canSave = configs.all { state ->
@@ -146,7 +153,10 @@ class SettingsActivity : ComponentActivity() {
                             val number = (config.value as String).toIntOrNull()
                             number != null && number in numericSettingRanges.getValue(config.name)
                         }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Button(enabled = canSave, onClick = {
                                 runBlocking { ConfigManager.update(configs) }
                                 ProxyService.stop(applicationContext)
@@ -168,6 +178,11 @@ class SettingsActivity : ComponentActivity() {
         val enabled = ProxyNotificationSettings.notificationsEnabled(this)
         if (enabled && !notificationsEnabled) ProxyService.refreshNotification(this)
         notificationsEnabled = enabled
+    }
+
+    private fun returnToTab(tab: ProxyTab) {
+        setResult(RESULT_OK, Intent().putExtra(SHOW_LOGS, tab == ProxyTab.LOGS))
+        finish()
     }
 
     private fun addDesktopWidget() {
@@ -207,12 +222,14 @@ class SettingsActivity : ComponentActivity() {
 private fun SettingsGroupHeading(@StringRes title: Int) {
     Text(
         text = stringResource(title),
-        modifier = Modifier.padding(top = 12.dp, bottom = 6.dp).semantics { heading() },
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp)
+            .semantics { heading() },
         color = MaterialTheme.colorScheme.primary,
         style = MaterialTheme.typography.titleSmall
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsSwitch(
     @StringRes title: Int,
@@ -222,22 +239,19 @@ private fun SettingsSwitch(
     onCheckedChange: (Boolean) -> Unit
 ) {
     val label = stringResource(title)
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, modifier = Modifier.weight(1f))
+    ListItem(
+        headlineText = { Text(label) },
+        supportingText = { Text(stringResource(description)) },
+        trailingContent = {
             Switch(
                 checked = checked,
                 enabled = enabled,
                 onCheckedChange = onCheckedChange,
                 modifier = Modifier.semantics { contentDescription = label }
             )
-        }
-        Text(
-            text = stringResource(description),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall
-        )
-    }
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -268,13 +282,13 @@ private fun SettingInputItem(item: MutableState<SettingItem>) {
             {
                 Row {
                     TimeoutStepButton(
-                        symbol = "−",
+                        icon = Icons.Filled.KeyboardArrowDown,
                         description = R.string.proxy_timeout_decrease,
                         enabled = number != null && number > range.first,
                         onClick = { number?.let { item.value = item.value.copy(value = (it - 1).toString()) } }
                     )
                     TimeoutStepButton(
-                        symbol = "+",
+                        icon = Icons.Filled.KeyboardArrowUp,
                         description = R.string.proxy_timeout_increase,
                         enabled = number != null && number < range.last,
                         onClick = { number?.let { item.value = item.value.copy(value = (it + 1).toString()) } }
@@ -301,17 +315,12 @@ private fun SettingInputItem(item: MutableState<SettingItem>) {
 
 @Composable
 private fun TimeoutStepButton(
-    symbol: String,
+    icon: ImageVector,
     @StringRes description: Int,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    val label = stringResource(description)
-    IconButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.semantics { contentDescription = label }
-    ) {
-        Text(symbol, modifier = Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.titleLarge)
+    IconButton(onClick = onClick, enabled = enabled) {
+        Icon(icon, contentDescription = stringResource(description))
     }
 }

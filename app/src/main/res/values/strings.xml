@@ -1,6 +1,15 @@
 <resources>
     <string name="app_name">S5W2C</string>
     <string name="title_activity_settings">SettingsActivity</string>
+    <string name="proxy_nav_home">首页</string>
+    <string name="proxy_nav_logs">日志</string>
+    <string name="proxy_nav_settings">设置</string>
+    <string name="proxy_home_status">代理状态</string>
+    <string name="proxy_logs_title">运行日志</string>
+    <string name="proxy_logs_clear">清空日志</string>
+    <string name="proxy_logs_empty">暂无日志</string>
+    <string name="proxy_log_debug">Debug</string>
+    <string name="proxy_log_error">Error</string>
     <string name="proxy_running">代理正在运行</string>
     <string name="proxy_starting">正在启动代理…</string>
     <string name="proxy_stopped">代理已停止</string>
