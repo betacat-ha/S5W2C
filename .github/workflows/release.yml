@@ -25,14 +25,14 @@ jobs:
           subject=${COMMIT_MESSAGE%%$'\n'*}
           release_subject='^release: ([^[:space:]]+) \(([^[:space:]]+)\)$'
           if [[ ! "$subject" =~ $release_subject ]]; then
-            echo "::error::Use a commit subject such as release: 1.2.3 (123)."
+            echo "::error::Use a commit subject such as release: 2.0 (2)."
             exit 1
           fi
 
           version=${BASH_REMATCH[1]}
           version_code=${BASH_REMATCH[2]}
-          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::Use a version name such as 1.2.3."
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))?$ ]]; then
+            echo "::error::Use a version name such as 2.0 or 2.0.1."
             exit 1
           fi
           if [[ ! "$version_code" =~ ^[1-9][0-9]{0,9}$ ]] || (( version_code > 2100000000 )); then
