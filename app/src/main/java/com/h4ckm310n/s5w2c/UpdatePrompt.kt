@@ -4,6 +4,9 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.text.Html
+import android.util.TypedValue
+import android.widget.TextView
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +15,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -30,6 +36,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 
@@ -59,9 +66,8 @@ internal fun UpdatePrompt(state: UpdateCheck) {
                         text = stringResource(R.string.update_installed_version, BuildConfig.VERSION_NAME),
                         style = MaterialTheme.typography.bodySmall
                     )
-                    val notes = state.notes.ifBlank { stringResource(R.string.update_no_notes) }
-                    Text(
-                        text = remember(notes) { formatReleaseNotes(notes) },
+                    ReleaseNotesText(
+                        notes = state.notes,
                         modifier = Modifier.weight(1f, fill = false)
                             .heightIn(max = 260.dp).verticalScroll(rememberScrollState())
                     )
@@ -95,6 +101,34 @@ internal fun UpdatePrompt(state: UpdateCheck) {
             }
         )
         UpdateCheck.Idle, UpdateCheck.Checking -> Unit
+    }
+}
+
+@Composable
+private fun ReleaseNotesText(notes: ReleaseNotes, modifier: Modifier) {
+    when {
+        notes.body.isBlank() -> Text(stringResource(R.string.update_no_notes), modifier = modifier)
+        notes.isHtml -> {
+            val text = remember(notes.body) {
+                val formatted = Html.fromHtml(notes.body, Html.FROM_HTML_SEPARATOR_LINE_BREAK_LIST_ITEM)
+                formatted.subSequence(0, formatted.indexOfLast { !it.isWhitespace() } + 1)
+            }
+            val color = LocalContentColor.current.toArgb()
+            val fontSize = LocalTextStyle.current.fontSize.value
+            AndroidView(
+                factory = { TextView(it).apply { includeFontPadding = false } },
+                modifier = modifier,
+                update = { view ->
+                    view.text = text
+                    view.setTextColor(color)
+                    view.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize)
+                }
+            )
+        }
+        else -> Text(
+            text = remember(notes.body) { formatReleaseNotes(notes.body) },
+            modifier = modifier
+        )
     }
 }
 

@@ -18,7 +18,7 @@ class AppUpdatesTest {
 
         assertEquals(
             UpdateCheck.Available(
-                "2.10", "What's new", "$PROJECT_URL/releases/tag/v2.10",
+                "2.10", ReleaseNotes("What's new"), "$PROJECT_URL/releases/tag/v2.10",
                 "$PROJECT_URL/releases/download/v2.10/S5W2C-v2.10.apk"
             ),
             parseLatestRelease(release, "2.9.4")
@@ -37,13 +37,13 @@ class AppUpdatesTest {
     fun keepsReleasePageWithoutTheExpectedApk() {
         val release = release("v2.0.1").put("body", JSONObject.NULL)
         val update = parseLatestRelease(release, "2.0") as UpdateCheck.Available
-        assertEquals("", update.notes)
+        assertEquals(ReleaseNotes(), update.notes)
         assertEquals("$PROJECT_URL/releases/tag/v2.0.1", update.releaseUrl)
         assertNull(update.apkUrl)
     }
 
     @Test
-    fun readsOnlyTheSelectedReleaseNotesFromTheFeed() {
+    fun preservesTheHtmlOfTheSelectedReleaseNotesFromTheFeed() {
         val feed = """
             <feed xmlns="http://www.w3.org/2005/Atom">
               <entry>
@@ -52,12 +52,15 @@ class AppUpdatesTest {
               </entry>
               <entry>
                 <link rel="alternate" href="$PROJECT_URL/releases/tag/v2.1"/>
-                <content type="html">&lt;p&gt;Stable notes&lt;/p&gt;</content>
+                <content type="html">&lt;h2&gt;Stable notes&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;&lt;strong&gt;Fix&lt;/strong&gt;&lt;/li&gt;&lt;/ul&gt;</content>
               </entry>
             </feed>
         """.trimIndent()
-        assertEquals("Stable notes", readReleaseNotes(feed.byteInputStream(), "$PROJECT_URL/releases/tag/v2.1"))
-        assertEquals("", readReleaseNotes(feed.byteInputStream(), "$PROJECT_URL/releases/tag/v2.0"))
+        assertEquals(
+            ReleaseNotes("<h2>Stable notes</h2><ul><li><strong>Fix</strong></li></ul>", isHtml = true),
+            readReleaseNotes(feed.byteInputStream(), "$PROJECT_URL/releases/tag/v2.1")
+        )
+        assertEquals(ReleaseNotes(), readReleaseNotes(feed.byteInputStream(), "$PROJECT_URL/releases/tag/v2.0"))
     }
 
     private fun release(tag: String) = JSONObject().put("tag_name", tag)

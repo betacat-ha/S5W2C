@@ -1,7 +1,6 @@
 package com.h4ckm310n.s5w2c
 
 import android.content.Context
-import android.text.Html
 import android.util.Xml
 import androidx.annotation.MainThread
 import java.io.IOException
@@ -23,6 +22,8 @@ private const val RELEASE_REPOSITORY = "betacat-ha/S5W2C"
 internal const val PROJECT_URL = "https://github.com/" + RELEASE_REPOSITORY
 private const val LATEST_RELEASE_API = "https://api.github.com/repos/" + RELEASE_REPOSITORY + "/releases/latest"
 
+internal data class ReleaseNotes(val body: String = "", val isHtml: Boolean = false)
+
 internal sealed interface UpdateCheck {
     object Idle : UpdateCheck
     object Checking : UpdateCheck
@@ -30,7 +31,7 @@ internal sealed interface UpdateCheck {
     object Failed : UpdateCheck
     data class Available(
         val version: String,
-        val notes: String,
+        val notes: ReleaseNotes,
         val releaseUrl: String,
         val apkUrl: String?
     ) : UpdateCheck
@@ -136,9 +137,9 @@ private fun fetchFromReleaseFeed(installedVersion: String): UpdateCheck {
             connection.inputStream.use { readReleaseNotes(it, releaseUrl) }
         }
     } catch (_: IOException) {
-        ""
+        ReleaseNotes()
     } catch (_: XmlPullParserException) {
-        ""
+        ReleaseNotes()
     }
     val apkUrl = "$PROJECT_URL/releases/download/$tag/S5W2C-$tag.apk"
     val hasApk = try {
@@ -153,33 +154,32 @@ private fun fetchFromReleaseFeed(installedVersion: String): UpdateCheck {
     return UpdateCheck.Available(version, notes, releaseUrl, apkUrl.takeIf { hasApk })
 }
 
-internal fun readReleaseNotes(input: InputStream, releaseUrl: String): String {
+internal fun readReleaseNotes(input: InputStream, releaseUrl: String): ReleaseNotes {
     val parser = Xml.newPullParser().apply { setInput(input, null) }
     var entryUrl: String? = null
-    var content = ""
+    var content = ReleaseNotes()
     while (parser.eventType != XmlPullParser.END_DOCUMENT) {
         when (parser.eventType) {
             XmlPullParser.START_TAG -> when (parser.name) {
                 "entry" -> {
                     entryUrl = null
-                    content = ""
+                    content = ReleaseNotes()
                 }
                 "link" -> if (parser.getAttributeValue(null, "rel") == "alternate") {
                     entryUrl = parser.getAttributeValue(null, "href")
                 }
                 "content" -> {
                     val isHtml = parser.getAttributeValue(null, "type") == "html"
-                    val body = parser.nextText()
-                    content = if (isHtml) Html.fromHtml(body, Html.FROM_HTML_MODE_COMPACT).toString() else body
+                    content = ReleaseNotes(parser.nextText().trim(), isHtml = isHtml)
                 }
             }
             XmlPullParser.END_TAG -> if (parser.name == "entry" && entryUrl == releaseUrl) {
-                return content.trim()
+                return content
             }
         }
         parser.next()
     }
-    return ""
+    return ReleaseNotes()
 }
 
 private val releaseVersion = Regex("""(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?""")
@@ -210,7 +210,7 @@ internal fun parseLatestRelease(release: JSONObject, installedVersion: String): 
     }
     return UpdateCheck.Available(
         version = version,
-        notes = if (release.isNull("body")) "" else release.optString("body").trim(),
+        notes = ReleaseNotes(if (release.isNull("body")) "" else release.optString("body").trim()),
         releaseUrl = "$PROJECT_URL/releases/tag/$tag",
         apkUrl = if (hasApk) "$PROJECT_URL/releases/download/$tag/$apkName" else null
     )
