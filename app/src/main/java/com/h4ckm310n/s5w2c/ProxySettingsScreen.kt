@@ -216,7 +216,6 @@ internal fun ProxySettingsScreen(
         item {
             SettingsSwitch(
                 title = R.string.update_auto_check,
-                description = R.string.update_auto_check_description,
                 checked = autoCheck,
                 onCheckedChange = { enabled ->
                     AppUpdates.setAutoCheckEnabled(context, enabled)
@@ -230,7 +229,11 @@ internal fun ProxySettingsScreen(
                 enabled = updateCheck != UpdateCheck.Checking,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             ) {
-                val label = if (updateCheck == UpdateCheck.Checking) R.string.update_checking else R.string.update_check
+                val label = if (updateCheck == UpdateCheck.Checking) {
+                    R.string.update_checking
+                } else {
+                    R.string.update_check_button
+                }
                 Text(stringResource(label))
             }
         }
@@ -385,7 +388,7 @@ private fun LiveActivitySpeedSetting(current: LiveActivitySpeed, onSelect: (Live
 @Composable
 private fun SettingsSwitch(
     @StringRes title: Int,
-    @StringRes description: Int,
+    @StringRes description: Int? = null,
     checked: Boolean,
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
@@ -393,7 +396,7 @@ private fun SettingsSwitch(
     val label = stringResource(title)
     ListItem(
         headlineText = { Text(label) },
-        supportingText = { Text(stringResource(description)) },
+        supportingText = description?.let { { Text(stringResource(it)) } },
         trailingContent = {
             Switch(
                 checked = checked,

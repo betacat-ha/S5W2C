@@ -100,6 +100,10 @@ private fun ProjectCopyrightCard() {
                 stringResource(R.string.project_maintainer),
                 style = MaterialTheme.typography.bodyMedium
             )
+            Text(
+                stringResource(R.string.update_installed_version, BuildConfig.VERSION_NAME),
+                style = MaterialTheme.typography.bodyMedium
+            )
             TextButton(onClick = { context.openProjectLink(PROJECT_URL) }) {
                 Text(stringResource(R.string.project_open))
             }

@@ -76,13 +76,13 @@
     <string name="update_channel">更新渠道</string>
     <string name="update_channel_empty">找不到此渠道的構建版本。</string>
     <string name="update_auto_check">啟動時自動檢查更新</string>
-    <string name="update_auto_check_description">啟動 S5W2C 時檢查 GitHub 有否發佈新版本</string>
     <string name="update_check">檢查更新</string>
+    <string name="update_check_button">檢查更新</string>
     <string name="update_checking">正在檢查更新…</string>
     <string name="update_available">有新版本 %1$s 可供下載</string>
     <string name="update_installed_version">目前版本 %1$s</string>
     <string name="update_no_notes">此版本未有提供更新說明。</string>
-    <string name="update_up_to_date">此渠道暫時沒有比目前版本更新的版本。</string>
+    <string name="update_up_to_date">目前已是最新版本。</string>
     <string name="update_check_failed">無法檢查更新，請稍後再試。</string>
     <string name="update_download">下載 APK</string>
     <string name="update_release_page">查看發佈頁面</string>

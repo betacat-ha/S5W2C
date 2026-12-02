@@ -86,13 +86,13 @@
     <string name="update_channel_nightly" translatable="false">Nightly</string>
     <string name="update_channel_empty">No build was found for the selected channel.</string>
     <string name="update_auto_check">Check for updates on startup</string>
-    <string name="update_auto_check_description">Check GitHub for a new release when S5W2C starts</string>
     <string name="update_check">Check for updates</string>
+    <string name="update_check_button">Check for updates</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_available">Version %1$s is available</string>
     <string name="update_installed_version">Installed version %1$s</string>
     <string name="update_no_notes">No release notes were published.</string>
-    <string name="update_up_to_date">No newer version is available on this channel.</string>
+    <string name="update_up_to_date">You’re already on the latest version.</string>
     <string name="update_check_failed">Couldn’t check for updates. Try again later.</string>
     <string name="update_download">Download APK</string>
     <string name="update_release_page">Release page</string>
