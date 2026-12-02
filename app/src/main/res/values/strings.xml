@@ -80,6 +80,11 @@
     <string name="proxy_log_udp_client">UDP client: %1$s:%2$d</string>
 
     <string name="update_settings_title">Updates</string>
+    <string name="update_channel">Update channel</string>
+    <string name="update_channel_release" translatable="false">Release</string>
+    <string name="update_channel_pre_release" translatable="false">Pre-release</string>
+    <string name="update_channel_nightly" translatable="false">Nightly</string>
+    <string name="update_channel_empty">No build was found for the selected channel.</string>
     <string name="update_auto_check">Check for updates on startup</string>
     <string name="update_auto_check_description">Check GitHub for a new release when S5W2C starts</string>
     <string name="update_check">Check for updates</string>
@@ -87,7 +92,7 @@
     <string name="update_available">Version %1$s is available</string>
     <string name="update_installed_version">Installed version %1$s</string>
     <string name="update_no_notes">No release notes were published.</string>
-    <string name="update_up_to_date">You’re already using the latest version.</string>
+    <string name="update_up_to_date">No newer version is available on this channel.</string>
     <string name="update_check_failed">Couldn’t check for updates. Try again later.</string>
     <string name="update_download">Download APK</string>
     <string name="update_release_page">Release page</string>

@@ -89,11 +89,15 @@ internal fun UpdatePrompt(state: UpdateCheck) {
                 TextButton(onClick = AppUpdates::dismiss) { Text(stringResource(R.string.update_later)) }
             }
         )
-        UpdateCheck.UpToDate, UpdateCheck.Failed -> AlertDialog(
+        UpdateCheck.UpToDate, UpdateCheck.NoRelease, UpdateCheck.Failed -> AlertDialog(
             onDismissRequest = AppUpdates::dismiss,
             title = { Text(stringResource(R.string.update_check)) },
             text = {
-                val message = if (state == UpdateCheck.UpToDate) R.string.update_up_to_date else R.string.update_check_failed
+                val message = when (state) {
+                    UpdateCheck.UpToDate -> R.string.update_up_to_date
+                    UpdateCheck.NoRelease -> R.string.update_channel_empty
+                    else -> R.string.update_check_failed
+                }
                 Text(stringResource(message))
             },
             confirmButton = {

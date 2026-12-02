@@ -13,6 +13,8 @@ S5W2C follows the Android language by default and falls back to English. Use **A
 
 Use **Check for updates** in S5W2C settings to check GitHub Releases and view the release notes. Enable **Check for updates on startup** to check automatically when opening the app. The release dialog opens the signed APK download in a browser.
 
+Both checks use the selected **Update channel**. **Release** is the default and follows stable releases. **Pre-release** checks GitHub prereleases with versioned tags such as `v2.1.0-rc.1`. **Nightly** checks GitHub prereleases with versioned Nightly tags such as `v2.1.0-nightly.20261202`. Each check looks for builds in the selected channel that are newer than the installed version. Release assets use the same naming convention across channels, for example `S5W2C-v2.1.0-rc.1.apk`.
+
 ## Background operation
 
 - Start the proxy in S5W2C, then allow notifications on Android 13 or later to see the running status and Stop action in the notification shade.

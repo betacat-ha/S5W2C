@@ -51,16 +51,43 @@ class AppUpdatesTest {
                 <content type="html">&lt;p&gt;Preview notes&lt;/p&gt;</content>
               </entry>
               <entry>
+                <link rel="alternate" href="$PROJECT_URL/releases/tag/v3.0-nightly.20261202"/>
+                <content type="html">&lt;p&gt;Nightly notes&lt;/p&gt;</content>
+              </entry>
+              <entry>
                 <link rel="alternate" href="$PROJECT_URL/releases/tag/v2.1"/>
                 <content type="html">&lt;h2&gt;Stable notes&lt;/h2&gt;&lt;ul&gt;&lt;li&gt;&lt;strong&gt;Fix&lt;/strong&gt;&lt;/li&gt;&lt;/ul&gt;</content>
               </entry>
             </feed>
         """.trimIndent()
+        val entries = readReleaseFeed(feed.byteInputStream())
         assertEquals(
             ReleaseNotes("<h2>Stable notes</h2><ul><li><strong>Fix</strong></li></ul>", isHtml = true),
-            readReleaseNotes(feed.byteInputStream(), "$PROJECT_URL/releases/tag/v2.1")
+            latestFeedRelease(entries, UpdateChannel.RELEASE)?.notes
         )
-        assertEquals(ReleaseNotes(), readReleaseNotes(feed.byteInputStream(), "$PROJECT_URL/releases/tag/v2.0"))
+        assertEquals("3.0-beta", latestFeedRelease(entries, UpdateChannel.PRE_RELEASE)?.version?.name)
+        assertEquals("3.0-nightly.20261202", latestFeedRelease(entries, UpdateChannel.NIGHTLY)?.version?.name)
+    }
+
+    @Test
+    fun selectsTheNewestVersionWithinEachChannel() {
+        val releases = JSONArray()
+            .put(release("v2.3.0"))
+            .put(release("v2.4.0-rc.9").put("prerelease", true))
+            .put(release("v2.4.0-rc.10").put("prerelease", true))
+            .put(release("v2.4.0-nightly.20261202.9").put("prerelease", true))
+            .put(release("v2.4.0-nightly.20261202.10").put("prerelease", true))
+            .put(release("v3.0.0-nightly.1").put("prerelease", true).put("draft", true))
+            .put(release("v3.0.0-rc.1"))
+        assertEquals("2.3.0", (parseReleaseChannel(releases, "2.0", UpdateChannel.RELEASE) as UpdateCheck.Available).version)
+        assertEquals("2.4.0-rc.10", (parseReleaseChannel(releases, "2.0", UpdateChannel.PRE_RELEASE) as UpdateCheck.Available).version)
+        assertEquals(
+            "2.4.0-nightly.20261202.10",
+            (parseReleaseChannel(releases, "2.0", UpdateChannel.NIGHTLY) as UpdateCheck.Available).version
+        )
+        assertEquals(UpdateCheck.UpToDate, parseReleaseChannel(releases, "2.4.0", UpdateChannel.NIGHTLY))
+        assertEquals(UpdateCheck.UpToDate, parseReleaseChannel(releases, "2.4.0", UpdateChannel.PRE_RELEASE))
+        assertEquals(UpdateCheck.NoRelease, parseReleaseChannel(JSONArray().put(release("v2.3.0")), "2.0", UpdateChannel.NIGHTLY))
     }
 
     private fun release(tag: String) = JSONObject().put("tag_name", tag)

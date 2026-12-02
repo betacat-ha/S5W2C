@@ -47,7 +47,7 @@ class MainActivity : LocalizedActivity() {
         if (savedInstanceState?.getBoolean(SETTINGS_RETURN_TO_LOGS) == true) settingsReturnTab = ProxyTab.LOGS
         ProxyWidgetProvider.updateAll(this)
         if (savedInstanceState == null && AppUpdates.autoCheckEnabled(this)) {
-            AppUpdates.check(manual = false)
+            AppUpdates.check(this, manual = false)
         }
         lifecycleScope.launch {
             try {

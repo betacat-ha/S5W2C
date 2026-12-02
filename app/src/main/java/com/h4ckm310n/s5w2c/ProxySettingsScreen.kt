@@ -117,6 +117,7 @@ internal fun ProxySettingsScreen(
 
     val configs = rememberSaveable(saver = settingsDraftSaver) { ConfigManager.getConfigs() }
     var autoCheck by remember { mutableStateOf(AppUpdates.autoCheckEnabled(context)) }
+    var updateChannel by remember { mutableStateOf(AppUpdates.channel(context)) }
     var startOnBoot by remember { mutableStateOf(ProxyBootSettings.isStartOnBootEnabled(context)) }
     var liveActivity by remember {
         mutableStateOf(ProxyNotificationSettings.liveActivityEnabled(context))
@@ -127,7 +128,7 @@ internal fun ProxySettingsScreen(
     val supportsLiveActivity = ProxyNotificationSettings.supportsLiveActivity
     LazyColumn(contentPadding = PaddingValues(bottom = 12.dp)) {
         item {
-            LanguageSetting(language) { selection ->
+            SettingsChoice(R.string.language_title, language, AppLanguage.values(), AppLanguage::label) { selection ->
                 if (selection != language) {
                     onSelectLanguage(selection)
                     language = selection
@@ -202,6 +203,17 @@ internal fun ProxySettingsScreen(
             SettingsGroupHeading(R.string.update_settings_title)
         }
         item {
+            SettingsChoice(
+                R.string.update_channel,
+                updateChannel,
+                UpdateChannel.values(),
+                UpdateChannel::label
+            ) { selection ->
+                AppUpdates.setChannel(context, selection)
+                updateChannel = selection
+            }
+        }
+        item {
             SettingsSwitch(
                 title = R.string.update_auto_check,
                 description = R.string.update_auto_check_description,
@@ -214,7 +226,7 @@ internal fun ProxySettingsScreen(
         }
         item {
             Button(
-                onClick = { AppUpdates.check(manual = true) },
+                onClick = { AppUpdates.check(context, manual = true) },
                 enabled = updateCheck != UpdateCheck.Checking,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             ) {
@@ -290,14 +302,20 @@ private fun Context.openNotificationSettings() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LanguageSetting(current: AppLanguage, onSelect: (AppLanguage) -> Unit) {
+private fun <T> SettingsChoice(
+    @StringRes titleRes: Int,
+    current: T,
+    choices: Array<T>,
+    optionLabel: (T) -> Int,
+    onSelect: (T) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
-    val title = stringResource(R.string.language_title)
+    val title = stringResource(titleRes)
     ListItem(
         headlineText = { Text(title) },
         trailingContent = {
             Box {
-                val currentLabel = stringResource(current.label)
+                val currentLabel = stringResource(optionLabel(current))
                 TextButton(
                     onClick = { expanded = true },
                     modifier = Modifier.semantics { contentDescription = "$title, $currentLabel" }
@@ -306,13 +324,13 @@ private fun LanguageSetting(current: AppLanguage, onSelect: (AppLanguage) -> Uni
                     Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
                 }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                    AppLanguage.values().forEach { language ->
+                    choices.forEach { choice ->
                         DropdownMenuItem(
-                            text = { Text(stringResource(language.label)) },
-                            modifier = Modifier.semantics { selected = language == current },
+                            text = { Text(stringResource(optionLabel(choice))) },
+                            modifier = Modifier.semantics { selected = choice == current },
                             onClick = {
                                 expanded = false
-                                onSelect(language)
+                                onSelect(choice)
                             }
                         )
                     }
