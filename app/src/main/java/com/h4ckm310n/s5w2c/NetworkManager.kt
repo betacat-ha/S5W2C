@@ -34,14 +34,14 @@ class NetworkManager(private val context: Context) {
                     cellularNetwork = network
                     networkLock.notifyAll()
                 }
-                Logger.log(context.getString(R.string.proxy_log_cellular_available))
+                Logger.log(context.appString(R.string.proxy_log_cellular_available))
             }
 
             override fun onLost(network: Network) {
                 synchronized(networkLock) {
                     if (cellularNetwork == network) cellularNetwork = null
                 }
-                Logger.err(context.getString(R.string.proxy_log_cellular_lost))
+                Logger.err(context.appString(R.string.proxy_log_cellular_lost))
             }
         }
         connectivityManager.requestNetwork(cellularRequest, cellularCallback)
@@ -54,12 +54,12 @@ class NetworkManager(private val context: Context) {
                     wifiNetwork = network
                     networkLock.notifyAll()
                 }
-                Logger.log(context.getString(R.string.proxy_log_wifi_available))
+                Logger.log(context.appString(R.string.proxy_log_wifi_available))
             }
 
             override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
                 properties.linkAddresses.forEach {
-                    Logger.log(context.getString(R.string.proxy_log_wifi_address, it.address.hostAddress))
+                    Logger.log(context.appString(R.string.proxy_log_wifi_address, it.address.hostAddress))
                 }
             }
 
@@ -67,7 +67,7 @@ class NetworkManager(private val context: Context) {
                 synchronized(networkLock) {
                     if (wifiNetwork == network) wifiNetwork = null
                 }
-                Logger.err(context.getString(R.string.proxy_log_wifi_lost))
+                Logger.err(context.appString(R.string.proxy_log_wifi_lost))
             }
         }
         connectivityManager.registerNetworkCallback(wifiRequest, wifiCallback)
@@ -90,7 +90,7 @@ class NetworkManager(private val context: Context) {
             try {
                 connectivityManager.unregisterNetworkCallback(it)
             } catch (e: IllegalArgumentException) {
-                Logger.err(context.getString(R.string.proxy_log_callback_unregistered))
+                Logger.err(context.appString(R.string.proxy_log_callback_unregistered))
             }
         }
         callbacks.clear()

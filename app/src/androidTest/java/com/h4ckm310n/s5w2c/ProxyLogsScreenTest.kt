@@ -1,5 +1,7 @@
 package com.h4ckm310n.s5w2c
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Rect
 import android.os.ParcelFileDescriptor
@@ -19,11 +21,12 @@ class ProxyLogsScreenTest {
     private val ui get() = instrumentation.uiAutomation
 
     @Test
-    fun followsNewLogsOnlyAtBottomAndSupportsFiltering() {
+    fun followsNewLogsOnlyAtBottomAndSupportsFilteringAndCopying() {
         val activity = instrumentation.startActivitySync(
             Intent(instrumentation.targetContext, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
+        val errorMessage = "Test error appended at bottom\nSecond line of the log"
         val bottomButton = activity.getString(R.string.proxy_logs_bottom)
         try {
             instrumentation.runOnMainSync {
@@ -52,14 +55,36 @@ class ProxyLogsScreenTest {
 
             tap(description = bottomButton)
             await("return to the latest debug entry") { hasLog("Test debug appended") && !hasBottomButton(bottomButton) }
-            instrumentation.runOnMainSync { Logger.err("Test error appended at bottom") }
-            await("automatically follow an incoming entry") { hasLog("Test error appended at bottom") }
+            instrumentation.runOnMainSync { Logger.err(errorMessage) }
+            await("automatically follow an incoming entry") { hasLog(errorMessage) }
             assertFalse(hasBottomButton(bottomButton))
 
             tap(text = activity.getString(R.string.proxy_log_error))
-            await("Error filter") { hasLog("Test error appended at bottom") && !hasLog("Test debug appended") }
+            await("Error filter") { hasLog(errorMessage) && !hasLog("Test debug appended") }
             tap(text = activity.getString(R.string.proxy_log_debug))
-            await("Debug filter") { hasLog("Test debug appended") && !hasLog("Test error appended at bottom") }
+            await("Debug filter") { hasLog("Test debug appended") && !hasLog(errorMessage) }
+
+            tap(text = activity.getString(R.string.proxy_log_error))
+            await("Error filter before copying") { hasLog(errorMessage) && !hasLog("Test debug appended") }
+            val clipboard = activity.getSystemService(ClipboardManager::class.java)
+            var previousClip: ClipData? = null
+            instrumentation.runOnMainSync { previousClip = clipboard.primaryClip }
+            try {
+                tap(description = activity.getString(R.string.proxy_log_copy))
+                await("the clipboard contains the complete log") {
+                    var copied: String? = null
+                    instrumentation.runOnMainSync {
+                        copied = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+                    }
+                    copied == errorMessage
+                }
+            } finally {
+                instrumentation.runOnMainSync {
+                    val clip = previousClip
+                    if (clip == null) clipboard.clearPrimaryClip()
+                    else clipboard.setPrimaryClip(clip)
+                }
+            }
         } finally {
             instrumentation.runOnMainSync {
                 Logger.clearLogs()

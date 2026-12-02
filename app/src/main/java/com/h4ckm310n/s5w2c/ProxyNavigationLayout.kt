@@ -31,8 +31,6 @@ internal enum class ProxyTab(@StringRes val label: Int, val icon: ImageVector) {
     SETTINGS(R.string.proxy_nav_settings, Icons.Filled.Settings)
 }
 
-internal const val SHOW_LOGS = "com.h4ckm310n.s5w2c.SHOW_LOGS"
-
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 internal fun ProxyNavigationLayout(

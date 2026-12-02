@@ -7,7 +7,11 @@ S5W2C is an Android application as a Socks5 proxy server. It receives requests f
 
 ## Language
 
-S5W2C follows the Android language by default and falls back to English. On Android 13 or later, select English, Simplified Chinese, or Traditional Chinese (Hong Kong) in Android’s app language settings.
+S5W2C follows the Android language by default and falls back to English. Use **App language** in S5W2C settings to choose English, Simplified Chinese, Traditional Chinese (Hong Kong), or the system default. On Android 13 or later, the selection also appears in Android’s app language settings.
+
+## Updates
+
+Use **Check for updates** in S5W2C settings to check GitHub Releases and view the release notes. Enable **Check for updates on startup** to check automatically when opening the app. The release dialog opens the signed APK download in a browser.
 
 ## Background operation
 

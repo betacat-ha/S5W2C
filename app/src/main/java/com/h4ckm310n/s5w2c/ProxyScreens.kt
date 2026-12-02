@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,12 +33,14 @@ import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -47,10 +50,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -68,6 +74,35 @@ internal fun ProxyHomeScreen(state: ProxyState, traffic: ProxyTraffic, onToggle:
         ) {
             ProxyStatusCard(state, onToggle)
             ProxyTrafficCard(traffic)
+            ProjectCopyrightCard()
+        }
+    }
+}
+
+@Composable
+private fun ProjectCopyrightCard() {
+    val context = LocalContext.current
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                stringResource(R.string.project_copyright_title),
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                stringResource(R.string.project_copyright),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                stringResource(R.string.project_maintainer),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            TextButton(onClick = { context.openProjectLink(PROJECT_URL) }) {
+                Text(stringResource(R.string.project_open))
+            }
         }
     }
 }
@@ -144,6 +179,7 @@ internal fun ProxyLogsScreen(
     onFilterChange: (LogLevel?) -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
     val filteredLogs by remember(filter) {
         derivedStateOf {
             val logs = Logger.items.toList()
@@ -184,11 +220,23 @@ internal fun ProxyLogsScreen(
                     ListItem(
                         headlineText = { Text(item.content, fontFamily = FontFamily.Monospace) },
                         overlineText = {
-                            Text(
-                                stringResource(item.level.label),
-                                color = if (item.level == LogLevel.ERROR) MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    stringResource(item.level.label),
+                                    color = if (item.level == LogLevel.ERROR) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                IconButton(onClick = { clipboard.setText(AnnotatedString(item.content)) }) {
+                                    Icon(
+                                        painterResource(R.drawable.ic_content_copy),
+                                        contentDescription = stringResource(R.string.proxy_log_copy)
+                                    )
+                                }
+                            }
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                     )

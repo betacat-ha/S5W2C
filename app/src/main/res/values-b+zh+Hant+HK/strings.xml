@@ -1,5 +1,4 @@
 <resources>
-    <string name="title_activity_settings">設定</string>
     <string name="proxy_nav_home">主頁</string>
     <string name="proxy_nav_logs">記錄</string>
     <string name="proxy_nav_settings">設定</string>
@@ -10,12 +9,11 @@
     <string name="proxy_traffic_total">本次累計 %1$s</string>
     <string name="proxy_logs_title">運作記錄</string>
     <string name="proxy_logs_clear">清除記錄</string>
+    <string name="proxy_log_copy">複製記錄</string>
     <string name="proxy_logs_empty">暫無記錄</string>
     <string name="proxy_logs_filter_empty">暫無此類記錄</string>
     <string name="proxy_logs_all">全部</string>
     <string name="proxy_logs_bottom">捲動至底部</string>
-    <string name="proxy_log_debug">除錯</string>
-    <string name="proxy_log_error">錯誤</string>
     <string name="proxy_running">代理正在運作</string>
     <string name="proxy_starting">正在啟動代理…</string>
     <string name="proxy_stopped">代理已停止</string>
@@ -37,9 +35,8 @@
     <string name="proxy_timeout_decrease">將轉送逾時縮短 1 秒</string>
     <string name="proxy_timeout_increase">將轉送逾時延長 1 秒</string>
     <string name="proxy_numeric_setting_invalid">請輸入 %1$d 至 %2$d 之間的整數</string>
-    <string name="proxy_live_activity">即時動態</string>
-    <string name="proxy_live_activity_description">代理運作時，要求在狀態列和鎖定畫面顯示即時動態</string>
-    <string name="proxy_live_activity_speed">即時動態顯示速度</string>
+    <string name="proxy_live_activity_description">代理運作時，要求在狀態列和鎖定畫面顯示 Live Activity</string>
+    <string name="proxy_live_activity_speed">Live Activity 顯示速度</string>
     <string name="proxy_live_activity_combined">雙向總速度</string>
     <string name="proxy_live_activity_unsupported">需要 Android 16 QPR2 或更新版本</string>
     <string name="proxy_live_activity_notifications_required">請先開啟通知</string>
@@ -74,4 +71,26 @@
     <string name="proxy_log_forward_failed">無法轉送數據\n%1$s</string>
     <string name="proxy_log_target_closed">與 %1$s 的連線已關閉</string>
     <string name="proxy_log_udp_client">UDP 用戶端：%1$s:%2$d</string>
+
+    <string name="update_settings_title">應用程式更新</string>
+    <string name="update_auto_check">啟動時自動檢查更新</string>
+    <string name="update_auto_check_description">啟動 S5W2C 時檢查 GitHub 有否發佈新版本</string>
+    <string name="update_check">檢查更新</string>
+    <string name="update_checking">正在檢查更新…</string>
+    <string name="update_available">有新版本 %1$s 可供下載</string>
+    <string name="update_installed_version">目前版本 %1$s</string>
+    <string name="update_no_notes">此版本未有提供更新說明。</string>
+    <string name="update_up_to_date">目前已是最新版本。</string>
+    <string name="update_check_failed">無法檢查更新，請稍後再試。</string>
+    <string name="update_download">下載 APK</string>
+    <string name="update_release_page">查看發佈頁面</string>
+    <string name="update_later">稍後</string>
+    <string name="update_close">關閉</string>
+    <string name="project_copyright_title">版權</string>
+    <string name="project_maintainer">由 BetaCat_HA 維護</string>
+    <string name="project_open">在 GitHub 查看</string>
+    <string name="project_link_unavailable">沒有瀏覽器可開啟此連結。</string>
+
+    <string name="language_title">應用程式語言</string>
+    <string name="language_system">跟隨系統</string>
 </resources>

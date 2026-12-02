@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name" translatable="false">S5W2C</string>
-    <string name="title_activity_settings">Settings</string>
     <string name="proxy_nav_home">Home</string>
     <string name="proxy_nav_logs">Logs</string>
     <string name="proxy_nav_settings">Settings</string>
@@ -12,12 +11,13 @@
     <string name="proxy_traffic_total">Session total: %1$s</string>
     <string name="proxy_logs_title">Logs</string>
     <string name="proxy_logs_clear">Clear logs</string>
+    <string name="proxy_log_copy">Copy log</string>
     <string name="proxy_logs_empty">No logs yet</string>
     <string name="proxy_logs_filter_empty">No logs of this type</string>
     <string name="proxy_logs_all">All</string>
     <string name="proxy_logs_bottom">Scroll to bottom</string>
-    <string name="proxy_log_debug">Debug</string>
-    <string name="proxy_log_error">Error</string>
+    <string name="proxy_log_debug" translatable="false">Debug</string>
+    <string name="proxy_log_error" translatable="false">Error</string>
     <string name="proxy_running">Proxy is running</string>
     <string name="proxy_starting">Starting proxy…</string>
     <string name="proxy_stopped">Proxy is stopped</string>
@@ -40,7 +40,7 @@
     <string name="proxy_timeout_increase">Increase forwarding timeout by 1 second</string>
     <string name="proxy_buffer_size_preset" translatable="false">%1$d KB</string>
     <string name="proxy_numeric_setting_invalid">Enter a whole number from %1$d to %2$d</string>
-    <string name="proxy_live_activity">Live Activity</string>
+    <string name="proxy_live_activity" translatable="false">Live Activity</string>
     <string name="proxy_live_activity_description">Request a Live Activity in the status bar and on the lock screen while the proxy is running</string>
     <string name="proxy_live_activity_speed">Live Activity speed</string>
     <string name="proxy_live_activity_combined">Combined speed</string>
@@ -78,4 +78,30 @@
     <string name="proxy_log_forward_failed">Unable to forward data\n%1$s</string>
     <string name="proxy_log_target_closed">Connection to %1$s closed</string>
     <string name="proxy_log_udp_client">UDP client: %1$s:%2$d</string>
+
+    <string name="update_settings_title">Updates</string>
+    <string name="update_auto_check">Check for updates on startup</string>
+    <string name="update_auto_check_description">Check GitHub for a new release when S5W2C starts</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_installed_version">Installed version %1$s</string>
+    <string name="update_no_notes">No release notes were published.</string>
+    <string name="update_up_to_date">You’re already using the latest version.</string>
+    <string name="update_check_failed">Couldn’t check for updates. Try again later.</string>
+    <string name="update_download">Download APK</string>
+    <string name="update_release_page">Release page</string>
+    <string name="update_later">Later</string>
+    <string name="update_close">Close</string>
+    <string name="project_copyright_title">Copyright</string>
+    <string name="project_maintainer">Maintained by BetaCat_HA</string>
+    <string name="project_open">View on GitHub</string>
+    <string name="project_link_unavailable">No browser available to open this link.</string>
+    <string name="project_copyright" translatable="false">© 2023 h4ckm310n</string>
+
+    <string name="language_title">App language</string>
+    <string name="language_system">System default</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_simplified_chinese" translatable="false">简体中文</string>
+    <string name="language_hong_kong_chinese" translatable="false">繁體中文（香港）</string>
 </resources>

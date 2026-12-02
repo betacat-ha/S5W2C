@@ -6,13 +6,15 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.LaunchedEffect
@@ -21,24 +23,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-class MainActivity : ComponentActivity() {
+class MainActivity : LocalizedActivity() {
     private val configReady = mutableStateOf(false)
     private var selectedTab by mutableStateOf(ProxyTab.HOME)
-    private val settingsNavigation =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == RESULT_OK) {
-                selectedTab = if (result.data?.getBooleanExtra(SHOW_LOGS, false) == true) {
-                    ProxyTab.LOGS
-                } else {
-                    ProxyTab.HOME
-                }
-            }
-        }
+    private var settingsReturnTab = ProxyTab.HOME
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) ProxyService.refreshNotification(this)
@@ -46,24 +41,34 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState?.getBoolean(SHOW_LOGS) == true) selectedTab = ProxyTab.LOGS
+        val restoredTab = savedInstanceState?.getString(SELECTED_TAB)
+            ?: ProxyTab.LOGS.name.takeIf { savedInstanceState?.getBoolean(LEGACY_SHOW_LOGS) == true }
+        selectedTab = ProxyTab.values().firstOrNull { it.name == restoredTab } ?: ProxyTab.HOME
+        if (savedInstanceState?.getBoolean(SETTINGS_RETURN_TO_LOGS) == true) settingsReturnTab = ProxyTab.LOGS
         ProxyWidgetProvider.updateAll(this)
+        if (savedInstanceState == null && AppUpdates.autoCheckEnabled(this)) {
+            AppUpdates.check(manual = false)
+        }
         lifecycleScope.launch {
             try {
                 ConfigManager.initConfig(configDataStore)
                 configReady.value = true
             } catch (e: IOException) {
                 Logger.err(getString(R.string.proxy_log_settings_load_failed, e.stackTraceToString()))
+                if (selectedTab == ProxyTab.SETTINGS) selectedTab = settingsReturnTab
             }
         }
         setContent {
             val state by ProxyService.state.collectAsState()
+            val updateCheck by AppUpdates.state.collectAsState()
             val logListState = rememberLazyListState()
             var logFilter by rememberSaveable { mutableStateOf<LogLevel?>(null) }
             LaunchedEffect(state) {
                 if (state != ProxyState.STOPPED) requestNotificationPermission()
             }
-            BackHandler(enabled = selectedTab == ProxyTab.LOGS) { selectedTab = ProxyTab.HOME }
+            BackHandler(enabled = selectedTab != ProxyTab.HOME) {
+                selectedTab = if (selectedTab == ProxyTab.SETTINGS) settingsReturnTab else ProxyTab.HOME
+            }
             ProxyNavigationLayout(
                 selectedTab = selectedTab,
                 settingsEnabled = configReady.value,
@@ -82,8 +87,19 @@ class MainActivity : ComponentActivity() {
                         ProxyHomeScreen(state, traffic, onToggle = ::toggleProxy)
                     }
                     ProxyTab.LOGS -> ProxyLogsScreen(logListState, logFilter, onFilterChange = { logFilter = it })
-                    ProxyTab.SETTINGS -> Unit
+                    ProxyTab.SETTINGS -> if (configReady.value) {
+                        ProxySettingsScreen(
+                            updateCheck = updateCheck,
+                            onSelectLanguage = ::selectLanguage,
+                            onCancel = { selectedTab = settingsReturnTab }
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
                 }
+                UpdatePrompt(updateCheck)
             }
         }
     }
@@ -94,15 +110,22 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putBoolean(SHOW_LOGS, selectedTab == ProxyTab.LOGS)
+        outState.putString(SELECTED_TAB, selectedTab.name)
+        outState.putBoolean(SETTINGS_RETURN_TO_LOGS, settingsReturnTab == ProxyTab.LOGS)
         super.onSaveInstanceState(outState)
     }
 
     private fun selectTab(tab: ProxyTab) {
-        if (tab == ProxyTab.SETTINGS) {
-            settingsNavigation.launch(Intent(this, SettingsActivity::class.java))
-        } else {
-            selectedTab = tab
+        if (tab == ProxyTab.SETTINGS) settingsReturnTab = selectedTab
+        selectedTab = tab
+    }
+
+    private fun selectLanguage(selection: AppLanguage) {
+        AppLanguage.select(this, selection)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            ProxyWidgetProvider.updateAll(applicationContext)
+            ProxyService.refreshNotification(this)
+            recreate()
         }
     }
 
@@ -124,5 +147,11 @@ class MainActivity : ComponentActivity() {
         if (preferences.getBoolean("notification_permission_requested", false)) return
         preferences.edit().putBoolean("notification_permission_requested", true).apply()
         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private companion object {
+        const val SELECTED_TAB = "selected_tab"
+        const val SETTINGS_RETURN_TO_LOGS = "settings_return_to_logs"
+        const val LEGACY_SHOW_LOGS = "com.h4ckm310n.s5w2c.SHOW_LOGS"
     }
 }

@@ -44,7 +44,7 @@ class ProxyService : Service() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val locales = resources.configuration.locales
+        val locales = AppLanguage.localizedContext(this).resources.configuration.locales
         if (locales == notificationLocales) return
         notificationLocales = locales
         ProxyNotificationSettings.ensureChannel(this)
@@ -71,7 +71,7 @@ class ProxyService : Service() {
         try {
             showForegroundNotification(ProxyState.STARTING)
         } catch (e: ForegroundServiceStartNotAllowedException) {
-            Logger.err(getString(R.string.proxy_policy_stop))
+            Logger.err(appString(R.string.proxy_policy_stop))
             stopSelf()
             return START_NOT_STICKY
         }
@@ -92,7 +92,7 @@ class ProxyService : Service() {
                 withContext(Dispatchers.IO) { proxy.startServer() }
                 showForegroundNotification(ProxyState.RUNNING)
                 publish(ProxyState.RUNNING)
-                Logger.log(getString(R.string.proxy_log_service_started))
+                Logger.log(appString(R.string.proxy_log_service_started))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -108,12 +108,12 @@ class ProxyService : Service() {
         trafficCounter?.let { _traffic.value = it.snapshot() }
         stopForeground(STOP_FOREGROUND_REMOVE)
         publish(ProxyState.STOPPED)
-        Logger.log(getString(R.string.proxy_log_service_stopped))
+        Logger.log(appString(R.string.proxy_log_service_stopped))
         super.onDestroy()
     }
 
     private fun fail(error: Exception) {
-        Logger.err(getString(R.string.proxy_log_server_failed, error.stackTraceToString()))
+        Logger.err(appString(R.string.proxy_log_server_failed, error.stackTraceToString()))
         stopSelf()
     }
 
@@ -147,7 +147,7 @@ class ProxyService : Service() {
         }
         val rate = liveSpeed?.let { liveRate(it, _traffic.value) }
         startForeground(NOTIFICATION_ID, notification(value, rate))
-        notificationLocales = resources.configuration.locales
+        notificationLocales = AppLanguage.localizedContext(this).resources.configuration.locales
         postedLiveRate = rate
     }
 
@@ -178,7 +178,7 @@ class ProxyService : Service() {
         Notification.Builder(this, ProxyNotificationSettings.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_proxy)
             .setContentTitle(liveRate?.title ?: getString(R.string.app_name))
-            .setContentText(getString(value.status))
+            .setContentText(appString(value.status))
             .setContentIntent(ProxyControlReceiver.openApp(this))
             .setCategory(Notification.CATEGORY_SERVICE)
             .setOngoing(true)
@@ -196,7 +196,7 @@ class ProxyService : Service() {
             .addAction(
                 Notification.Action.Builder(
                     null,
-                    getString(R.string.proxy_stop),
+                    appString(R.string.proxy_stop),
                     ProxyControlReceiver.pendingAction(this, ProxyControlReceiver.STOP)
                 ).build()
             )
@@ -226,7 +226,7 @@ class ProxyService : Service() {
                 context.startForegroundService(Intent(context, ProxyService::class.java))
                 true
             } catch (e: ForegroundServiceStartNotAllowedException) {
-                Logger.err(context.getString(R.string.proxy_policy_stop))
+                Logger.err(context.appString(R.string.proxy_policy_stop))
                 false
             }
         }

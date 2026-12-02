@@ -49,7 +49,7 @@ internal object ProxyBootSettings {
     private fun save(context: Context, editor: SharedPreferences.Editor) {
         // Finish the write before returning so an immediate device restart sees the choice.
         if (!editor.commit()) {
-            Logger.err(context.getString(R.string.proxy_boot_save_failed))
+            Logger.err(context.appString(R.string.proxy_boot_save_failed))
         }
     }
 }

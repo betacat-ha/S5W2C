@@ -10,7 +10,7 @@ class ProxyControlReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             START -> if (!ProxyService.start(context)) {
-                Toast.makeText(context, R.string.proxy_start_blocked, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.appString(R.string.proxy_start_blocked), Toast.LENGTH_SHORT).show()
             }
             STOP -> {
                 ProxyService.stop(context)

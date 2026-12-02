@@ -19,8 +19,9 @@ class ProxyTileService : TileService() {
             ProxyService.state.collect { state ->
                 val tile = qsTile ?: return@collect
                 tile.state = if (state == ProxyState.STOPPED) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
-                tile.subtitle = getString(state.status)
-                tile.stateDescription = getString(state.status)
+                val status = appString(state.status)
+                tile.subtitle = status
+                tile.stateDescription = status
                 tile.updateTile()
             }
         }

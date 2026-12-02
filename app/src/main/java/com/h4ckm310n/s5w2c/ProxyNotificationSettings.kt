@@ -23,7 +23,7 @@ internal object ProxyNotificationSettings {
 
     fun ensureChannel(context: Context) {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, context.getString(R.string.proxy_notification_channel), NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL_ID, context.appString(R.string.proxy_notification_channel), NotificationManager.IMPORTANCE_LOW)
         )
     }
 

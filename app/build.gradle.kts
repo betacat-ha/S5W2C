@@ -45,6 +45,12 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+    bundle {
+        language {
+            enableSplit = false
+        }
     }
     composeOptions {
         kotlinCompilerExtensionVersion = "1.4.3"

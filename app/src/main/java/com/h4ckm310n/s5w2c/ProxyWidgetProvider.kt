@@ -29,8 +29,8 @@ class ProxyWidgetProvider : AppWidgetProvider() {
             val state = ProxyService.state.value
             val action = if (state == ProxyState.STOPPED) ProxyControlReceiver.START else ProxyControlReceiver.STOP
             val views = RemoteViews(context.packageName, R.layout.proxy_widget).apply {
-                setTextViewText(R.id.widget_status, context.getString(state.status))
-                setTextViewText(R.id.widget_toggle, context.getString(state.action))
+                setTextViewText(R.id.widget_status, context.appString(state.status))
+                setTextViewText(R.id.widget_toggle, context.appString(state.action))
                 setOnClickPendingIntent(R.id.widget_toggle, ProxyControlReceiver.pendingAction(context, action))
                 setOnClickPendingIntent(R.id.widget_title, ProxyControlReceiver.openApp(context))
             }
