@@ -4,6 +4,7 @@
     <string name="proxy_nav_settings">设置</string>
     <string name="proxy_home_status">代理状态</string>
     <string name="proxy_online_devices">在线设备</string>
+    <string name="proxy_local_ip">本机 IP</string>
     <string name="proxy_traffic_title">代理流量</string>
     <string name="proxy_traffic_download">下载速率</string>
     <string name="proxy_traffic_upload">上传速率</string>

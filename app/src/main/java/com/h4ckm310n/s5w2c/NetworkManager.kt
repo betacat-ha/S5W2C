@@ -6,6 +6,35 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import java.net.Inet4Address
+
+private val wifiRequest = NetworkRequest.Builder()
+    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+    .build()
+
+internal fun Context.observeWifiIpv4Addresses(): Flow<List<String>> = callbackFlow {
+    val manager = getSystemService(ConnectivityManager::class.java)
+    val addressesByNetwork = mutableMapOf<Network, List<String>>()
+    val callback = object : ConnectivityManager.NetworkCallback() {
+        override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
+            addressesByNetwork[network] = properties.linkAddresses
+                .map { it.address }
+                .filterIsInstance<Inet4Address>()
+                .mapNotNull { it.hostAddress }
+            trySend(addressesByNetwork.values.flatten().distinct().sorted())
+        }
+
+        override fun onLost(network: Network) {
+            addressesByNetwork.remove(network)
+            trySend(addressesByNetwork.values.flatten().distinct().sorted())
+        }
+    }
+    manager.registerNetworkCallback(wifiRequest, callback)
+    awaitClose { manager.unregisterNetworkCallback(callback) }
+}
 
 class NetworkManager(private val context: Context) {
     private val connectivityManager = context.getSystemService(ConnectivityManager::class.java)
@@ -19,9 +48,6 @@ class NetworkManager(private val context: Context) {
         private set
 
     fun initNetwork() {
-        val wifiRequest = NetworkRequest.Builder()
-            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-            .build()
         val cellularRequest = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)

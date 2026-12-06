@@ -84,7 +84,8 @@ class MainActivity : LocalizedActivity() {
                 when (selectedTab) {
                     ProxyTab.HOME -> {
                         val traffic by ProxyService.traffic.collectAsState()
-                        ProxyHomeScreen(state, traffic, onToggle = ::toggleProxy)
+                        val port = if (configReady.value) ConfigManager.getConfig("port") as String else null
+                        ProxyHomeScreen(state, traffic, port, onToggle = ::toggleProxy)
                     }
                     ProxyTab.LOGS -> ProxyLogsScreen(logListState, logFilter, onFilterChange = { logFilter = it })
                     ProxyTab.SETTINGS -> if (configReady.value) {

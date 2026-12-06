@@ -42,6 +42,7 @@ import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -59,12 +60,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun ProxyHomeScreen(state: ProxyState, traffic: ProxyTraffic, onToggle: () -> Unit) {
+internal fun ProxyHomeScreen(state: ProxyState, traffic: ProxyTraffic, port: String?, onToggle: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 24.dp),
@@ -75,7 +77,8 @@ internal fun ProxyHomeScreen(state: ProxyState, traffic: ProxyTraffic, onToggle:
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             ProxyStatusCard(state, onToggle)
-            OnlineDevicesCard(traffic.onlineDevices)
+            val onlineDevices = if (state == ProxyState.RUNNING) traffic.onlineDevices else null
+            ProxyConnectionCard(onlineDevices, port)
             ProxyTrafficCard(traffic)
             ProjectCopyrightCard()
         }
@@ -140,22 +143,42 @@ private fun ProxyStatusCard(state: ProxyState, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun OnlineDevicesCard(onlineDevices: Int) {
-    val locale = LocalConfiguration.current.locales[0]
-    val count = NumberFormat.getIntegerInstance(locale).format(onlineDevices)
+private fun ProxyConnectionCard(onlineDevices: Int?, port: String?) {
+    val context = LocalContext.current
+    val addresses by remember(context) { context.observeWifiIpv4Addresses() }
+        .collectAsState(initial = emptyList())
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                stringResource(R.string.proxy_online_devices),
-                modifier = Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.titleMedium
-            )
-            Text(count, style = MaterialTheme.typography.headlineSmall)
+            if (onlineDevices != null) {
+                val locale = LocalConfiguration.current.locales[0]
+                val count = NumberFormat.getIntegerInstance(locale).format(onlineDevices)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(R.string.proxy_online_devices),
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(count, style = MaterialTheme.typography.headlineSmall)
+                }
+                Divider()
+            }
+            ConnectionInfoRow(stringResource(R.string.proxy_local_ip), addresses.joinToString("\n").ifEmpty { "—" })
+            ConnectionInfoRow(stringResource(R.string.proxy_setting_port), port ?: "—")
         }
+    }
+}
+
+@Composable
+private fun ConnectionInfoRow(label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(value, textAlign = TextAlign.End, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
