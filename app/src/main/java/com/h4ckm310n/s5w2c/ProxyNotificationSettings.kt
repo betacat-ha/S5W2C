@@ -42,7 +42,7 @@ internal object ProxyNotificationSettings {
 
     fun liveActivitySpeed(context: Context): LiveActivitySpeed {
         val saved = preferences(context).getString(LIVE_ACTIVITY_SPEED, null)
-        return LiveActivitySpeed.values().firstOrNull { it.name == saved } ?: LiveActivitySpeed.DOWNLOAD
+        return LiveActivitySpeed.values().firstOrNull { it.name == saved } ?: LiveActivitySpeed.BOTH
     }
 
     fun setLiveActivitySpeed(context: Context, speed: LiveActivitySpeed) {

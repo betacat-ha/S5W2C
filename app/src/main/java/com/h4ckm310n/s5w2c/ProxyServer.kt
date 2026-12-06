@@ -90,7 +90,9 @@ internal class ProxyServer(
         try {
             client.use {
                 Logger.log(context.appString(R.string.proxy_log_client, it.inetAddress.hostAddress, it.port))
-                if (handshake(it)) handleRequest(it)
+                if (handshake(it)) {
+                    traffic.withClient(it.inetAddress) { handleRequest(it) }
+                }
             }
             Logger.log(context.appString(R.string.proxy_log_client_closed))
         } catch (e: Exception) {

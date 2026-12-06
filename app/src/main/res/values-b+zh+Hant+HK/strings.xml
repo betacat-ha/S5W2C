@@ -3,6 +3,7 @@
     <string name="proxy_nav_logs">記錄</string>
     <string name="proxy_nav_settings">設定</string>
     <string name="proxy_home_status">代理狀態</string>
+    <string name="proxy_online_devices">已連線裝置</string>
     <string name="proxy_traffic_title">代理流量</string>
     <string name="proxy_traffic_download">下載速度</string>
     <string name="proxy_traffic_upload">上載速度</string>
@@ -37,6 +38,7 @@
     <string name="proxy_numeric_setting_invalid">請輸入 %1$d 至 %2$d 之間的整數</string>
     <string name="proxy_live_activity_description">代理運作時，要求在狀態列和鎖定畫面顯示 Live Activity</string>
     <string name="proxy_live_activity_speed">Live Activity 顯示速度</string>
+    <string name="proxy_live_activity_both">上載 / 下載</string>
     <string name="proxy_live_activity_combined">雙向總速度</string>
     <string name="proxy_live_activity_unsupported">需要 Android 16 QPR2 或更新版本</string>
     <string name="proxy_live_activity_notifications_required">請先開啟通知</string>

@@ -30,13 +30,13 @@ enum class ProxyState(val status: Int, val action: Int) {
 }
 
 class ProxyService : Service() {
-    private data class LiveRate(val title: String, val chip: String)
+    private data class NotificationRates(val text: String, val chip: String?)
 
     private val scope = MainScope()
     private var server: ProxyServer? = null
     private var trafficCounter: ProxyTrafficCounter? = null
     private var liveSpeed: LiveActivitySpeed? = null
-    private var postedLiveRate: LiveRate? = null
+    private var postedRates: NotificationRates? = null
     private var notificationLocales = LocaleList.getEmptyLocaleList()
     private val notificationManager by lazy { getSystemService(NotificationManager::class.java) }
 
@@ -49,9 +49,10 @@ class ProxyService : Service() {
         notificationLocales = locales
         ProxyNotificationSettings.ensureChannel(this)
         if (notificationManager.activeNotifications.any { it.id == NOTIFICATION_ID && it.tag == null }) {
-            val rate = liveSpeed?.let { liveRate(it, _traffic.value) }
-            notificationManager.notify(NOTIFICATION_ID, notification(state.value, rate))
-            postedLiveRate = rate
+            val value = state.value
+            val rates = if (value == ProxyState.RUNNING) notificationRates(_traffic.value) else null
+            notificationManager.notify(NOTIFICATION_ID, notification(value, rates))
+            postedRates = rates
         }
     }
 
@@ -75,7 +76,7 @@ class ProxyService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val counter = ProxyTrafficCounter()
+        val counter = ProxyTrafficCounter(SystemClock::elapsedRealtime)
         trafficCounter = counter
         _traffic.value = counter.snapshot()
         publish(ProxyState.STARTING)
@@ -105,7 +106,7 @@ class ProxyService : Service() {
     override fun onDestroy() {
         scope.cancel()
         server?.stopServer()
-        trafficCounter?.let { _traffic.value = it.snapshot() }
+        trafficCounter?.let { _traffic.value = it.snapshot().copy(onlineDevices = 0) }
         stopForeground(STOP_FOREGROUND_REMOVE)
         publish(ProxyState.STOPPED)
         Logger.log(appString(R.string.proxy_log_service_stopped))
@@ -127,7 +128,7 @@ class ProxyService : Service() {
                 val now = SystemClock.elapsedRealtime()
                 val traffic = sample.withRatesSince(previous, now - previousTime)
                 _traffic.value = traffic
-                updateLiveRate(traffic)
+                updateNotificationRates(traffic)
                 previous = sample
                 previousTime = now
             }
@@ -145,40 +146,52 @@ class ProxyService : Service() {
         } else {
             null
         }
-        val rate = liveSpeed?.let { liveRate(it, _traffic.value) }
-        startForeground(NOTIFICATION_ID, notification(value, rate))
+        val rates = if (value == ProxyState.RUNNING) notificationRates(_traffic.value) else null
+        startForeground(NOTIFICATION_ID, notification(value, rates))
         notificationLocales = AppLanguage.localizedContext(this).resources.configuration.locales
-        postedLiveRate = rate
+        postedRates = rates
     }
 
-    private fun updateLiveRate(traffic: ProxyTraffic) {
+    private fun updateNotificationRates(traffic: ProxyTraffic) {
         if (state.value != ProxyState.RUNNING) return
-        val speed = liveSpeed ?: return
-        val rate = liveRate(speed, traffic)
-        if (rate == postedLiveRate) return
+        val previous = postedRates ?: return
+        val rates = notificationRates(traffic)
+        if (rates == previous) return
         // Leave a dismissed notification alone until the user explicitly refreshes it.
         if (notificationManager.activeNotifications.none { it.id == NOTIFICATION_ID && it.tag == null }) {
-            liveSpeed = null
+            postedRates = null
             return
         }
-        notificationManager.notify(NOTIFICATION_ID, notification(ProxyState.RUNNING, rate))
-        postedLiveRate = rate
+        notificationManager.notify(NOTIFICATION_ID, notification(ProxyState.RUNNING, rates))
+        postedRates = rates
     }
 
-    private fun liveRate(speed: LiveActivitySpeed, traffic: ProxyTraffic): LiveRate {
-        val bytesPerSecond = speed.bytesPerSecond(traffic)
-        val rate = getString(R.string.proxy_traffic_rate, Formatter.formatShortFileSize(this, bytesPerSecond))
-        return LiveRate(
-            title = getString(R.string.proxy_live_activity_rate_title, getString(speed.label), rate),
-            chip = formatLiveActivityChip(bytesPerSecond, resources.configuration.locales[0])
+    private fun notificationRates(traffic: ProxyTraffic): NotificationRates {
+        val context = AppLanguage.localizedContext(this)
+        fun rateLabel(bytesPerSecond: Long) =
+            context.getString(R.string.proxy_traffic_rate, Formatter.formatShortFileSize(context, bytesPerSecond))
+
+        val upload = traffic.uploadBytesPerSecond
+        val download = traffic.downloadBytesPerSecond
+        val chip = when (val speed = liveSpeed) {
+            null -> null
+            LiveActivitySpeed.BOTH -> formatDualLiveActivityChip(upload, download)
+            else -> formatLiveActivityChip(
+                speed.rates(traffic).single(),
+                context.resources.configuration.locales[0]
+            )
+        }
+        return NotificationRates(
+            text = context.getString(R.string.proxy_notification_rates, rateLabel(upload), rateLabel(download)),
+            chip = chip
         )
     }
 
-    private fun notification(value: ProxyState, liveRate: LiveRate?): Notification =
+    private fun notification(value: ProxyState, rates: NotificationRates?): Notification =
         Notification.Builder(this, ProxyNotificationSettings.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_proxy)
-            .setContentTitle(liveRate?.title ?: getString(R.string.app_name))
-            .setContentText(appString(value.status))
+            .setContentTitle(if (rates == null) getString(R.string.app_name) else appString(value.status))
+            .setContentText(rates?.text ?: appString(value.status))
             .setContentIntent(ProxyControlReceiver.openApp(this))
             .setCategory(Notification.CATEGORY_SERVICE)
             .setOngoing(true)
@@ -186,10 +199,10 @@ class ProxyService : Service() {
             .setShowWhen(false)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .apply {
-                if (liveRate != null) {
+                if (rates?.chip != null) {
                     addExtras(Bundle().apply {
                         putBoolean(ProxyNotificationSettings.REQUEST_PROMOTED_ONGOING, true)
-                        putString(ProxyNotificationSettings.SHORT_CRITICAL_TEXT, liveRate.chip)
+                        putString(ProxyNotificationSettings.SHORT_CRITICAL_TEXT, rates.chip)
                     })
                 }
             }

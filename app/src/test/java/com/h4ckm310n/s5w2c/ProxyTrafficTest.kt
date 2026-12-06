@@ -1,9 +1,53 @@
 package com.h4ckm310n.s5w2c
 
+import java.net.InetAddress
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ProxyTrafficTest {
+    @Test
+    fun onlineDevicesCountsEachAddressOnceAndKeepsItDuringBriefDisconnects() {
+        var now = 0L
+        val counter = ProxyTrafficCounter { now }
+        val first = InetAddress.getByName("192.0.2.1")
+        val second = InetAddress.getByName("192.0.2.2")
+
+        counter.withClient(first) {
+            counter.withClient(first) {
+                assertEquals(1, counter.snapshot().onlineDevices)
+                counter.withClient(second) {
+                    assertEquals(2, counter.snapshot().onlineDevices)
+                }
+            }
+            now = 5_000
+            assertEquals(1, counter.snapshot().onlineDevices)
+        }
+        now = 9_999
+        assertEquals(1, counter.snapshot().onlineDevices)
+        counter.withClient(first) {
+            now = 10_000
+            assertEquals(1, counter.snapshot().onlineDevices)
+        }
+        now = 14_999
+        assertEquals(1, counter.snapshot().onlineDevices)
+        now = 15_000
+        assertEquals(0, counter.snapshot().onlineDevices)
+    }
+
+    @Test
+    fun failedConnectionExpiresAfterTheDisconnectGracePeriod() {
+        var now = 0L
+        val counter = ProxyTrafficCounter { now }
+        val client = InetAddress.getByName("192.0.2.1")
+        val failure = IllegalStateException("Connection failed")
+
+        val result = runCatching { counter.withClient(client) { throw failure } }
+        assertEquals(failure, result.exceptionOrNull())
+        assertEquals(1, counter.snapshot().onlineDevices)
+        now = 5_000
+        assertEquals(0, counter.snapshot().onlineDevices)
+    }
+
     @Test
     fun ratesUseTheActualSampleIntervalWithoutChangingTotals() {
         val counter = ProxyTrafficCounter()

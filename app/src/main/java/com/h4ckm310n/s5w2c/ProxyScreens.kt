@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -59,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import java.text.NumberFormat
 import kotlinx.coroutines.launch
 
 @Composable
@@ -73,6 +75,7 @@ internal fun ProxyHomeScreen(state: ProxyState, traffic: ProxyTraffic, onToggle:
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             ProxyStatusCard(state, onToggle)
+            OnlineDevicesCard(traffic.onlineDevices)
             ProxyTrafficCard(traffic)
             ProjectCopyrightCard()
         }
@@ -132,6 +135,26 @@ private fun ProxyStatusCard(state: ProxyState, onToggle: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
         ) {
             Text(stringResource(state.action))
+        }
+    }
+}
+
+@Composable
+private fun OnlineDevicesCard(onlineDevices: Int) {
+    val locale = LocalConfiguration.current.locales[0]
+    val count = NumberFormat.getIntegerInstance(locale).format(onlineDevices)
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                stringResource(R.string.proxy_online_devices),
+                modifier = Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(count, style = MaterialTheme.typography.headlineSmall)
         }
     }
 }
