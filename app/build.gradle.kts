@@ -18,8 +18,8 @@ android {
         applicationId = "com.h4ckm310n.s5w2c"
         minSdk = 31
         targetSdk = 33
-        versionCode = providers.gradleProperty("s5w2cVersionCode").map { it.toInt() }.getOrElse(4)
-        versionName = providers.gradleProperty("s5w2cVersionName").getOrElse("2.1")
+        versionCode = providers.gradleProperty("s5w2cVersionCode").map { it.toInt() }.getOrElse(5)
+        versionName = providers.gradleProperty("s5w2cVersionName").getOrElse("2.2")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
