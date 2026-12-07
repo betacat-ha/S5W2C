@@ -6,9 +6,13 @@ S5W2C 是一款 Android **SOCKS5 代理服务器**。局域网设备通过 **Wi-
 
 代理可在后台运行，也可通过快捷设置磁贴或桌面小组件开启或关闭。
 
-![网络转发示意图](img/procedure.png)
+<p align="center">
+  <img src="img/procedure.png" alt="网络转发示意图" width="480">
+</p>
 
-<img src="img/Screenshot_zh-cn.png" alt="S5W2C 应用截图" width="320">
+<p align="center">
+  <img src="img/Screenshot_zh-cn.png" alt="S5W2C 应用截图" width="320">
+</p>
 
 ## 使用场景
 

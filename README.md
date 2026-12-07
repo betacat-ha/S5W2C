@@ -6,9 +6,13 @@ S5W2C is a **SOCKS5 proxy server for Android**. Devices on your local network co
 
 The proxy runs in the background and can be toggled from Quick Settings or a home screen widget.
 
-![Network routing diagram](img/procedure.png)
+<p align="center">
+  <img src="img/procedure.png" alt="Network routing diagram" width="480">
+</p>
 
-<img src="img/Screenshot_en.png" alt="S5W2C app screenshot" width="320">
+<p align="center">
+  <img src="img/Screenshot_en.png" alt="S5W2C app screenshot" width="320">
+</p>
 
 ## Use Case
 Some destination addresses or network protocols are forbidden when using WiFi or Ethernet, but available when using mobile data. S5W2C can be used to bypass these limitations in such cases.
