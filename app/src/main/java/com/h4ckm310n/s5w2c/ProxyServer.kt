@@ -146,16 +146,24 @@ internal class ProxyServer(
                 val data = buff.copyOfRange(offset, client.length)
 
                 val network = networkManager.cellularNetwork ?: return
-                val target = DatagramSocket()
-                if (!track(target)) return
+                val addresses = network.getAllByName(addr)
+                val target = sendUdpWithFallback(addresses) { address ->
+                    val socket = DatagramSocket()
+                    if (!track(socket)) return
+                    try {
+                        network.bindSocket(socket)
+                        socket.connect(InetSocketAddress(address, port))
+                        socket.send(DatagramPacket(data, data.size, address, port))
+                        socket
+                    } catch (e: Exception) {
+                        socket.close()
+                        forget(socket)
+                        throw e
+                    }
+                }
                 try {
                     target.use {
-                        network.bindSocket(it)
-                        val destination = InetSocketAddress(addr, port)
-                        it.connect(destination)
-                        it.send(DatagramPacket(data, data.size, destination))
                         traffic.recordUpload(data.size)
-
                         val responseHeader = buff.copyOfRange(0, offset)
                         val packet = DatagramPacket(buff, bufferSize)
                         it.receive(packet)
